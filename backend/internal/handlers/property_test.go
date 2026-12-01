@@ -215,38 +215,39 @@ func TestDeleteProperty_CascadesItsHousehold(t *testing.T) {
 	}
 }
 
-func TestDeleteProperty_SharedHomeIsRefused(t *testing.T) {
+// Every home of a household is shared by its members: having other members is
+// no reason to keep one. A home whose expenses were all deleted holds no part
+// of the ledger any more.
+func TestDeleteProperty_HouseholdHomeCanBeDeleted(t *testing.T) {
 	f := setupPropertyFixture(t)
 
-	isShared := func() map[uint]bool {
-		t.Helper()
-		rec := doJSON(t, f.router, http.MethodGet, "/properties", f.ownerTok, nil)
-		var props []models.Property
-		if err := json.Unmarshal(rec.Body.Bytes(), &props); err != nil {
-			t.Fatalf("decode properties: %v", err)
-		}
-		out := map[uint]bool{}
-		for _, p := range props {
-			out[p.ID] = p.IsShared
-		}
-		return out
+	rec := doJSON(t, f.router, http.MethodPost, "/properties", f.ownerTok, map[string]any{"name": "Mountain hut", "type": "owned"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create home: status %d, body %s", rec.Code, rec.Body.String())
 	}
-	if got := isShared(); !got[f.home.ID] || got[f.other.ID] {
-		t.Errorf("is_shared = %v, want home shared and other not", got)
+	var hut models.Property
+	if err := json.Unmarshal(rec.Body.Bytes(), &hut); err != nil {
+		t.Fatalf("decode property: %v", err)
 	}
-
-	rec := doJSON(t, f.router, http.MethodDelete, "/properties/"+itoa(f.home.ID)+"?new_principal_id="+itoa(f.other.ID), f.ownerTok, nil)
-	if rec.Code != http.StatusConflict || errorCode(t, rec) != "property_has_members" {
-		t.Fatalf("delete shared home: status %d, body %s; want 409 property_has_members", rec.Code, rec.Body.String())
+	if hut.HouseholdID != f.home.HouseholdID {
+		t.Fatalf("new home in household %d, want %d", hut.HouseholdID, f.home.HouseholdID)
 	}
-	if n := f.count(t, &models.Expense{}, "property_id = ?", f.home.ID); n == 0 {
-		t.Error("a refused delete must not touch the property's data")
+	var cat models.Category
+	if err := f.db.First(&cat).Error; err != nil {
+		t.Fatalf("fetch category: %v", err)
+	}
+	exp := models.Expense{UserID: f.owner.ID, HouseholdID: hut.HouseholdID, PropertyID: &hut.ID, CategoryID: cat.ID, Amount: 30, Date: time.Now(), Description: "Firewood", PaidByMemberID: f.mOwner.ID}
+	mustCreate(t, f.db, &exp)
+	if err := f.db.Delete(&exp).Error; err != nil {
+		t.Fatalf("delete expense: %v", err)
 	}
 
-	// Virtual members have no account to lose the home from.
-	f.memberLeaves(t)
-	if got := isShared(); got[f.home.ID] {
-		t.Error("a home with only virtual members besides the owner is not shared")
+	rec = doJSON(t, f.router, http.MethodDelete, "/properties/"+itoa(hut.ID), f.ownerTok, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("delete household home: status %d, body %s; want 200", rec.Code, rec.Body.String())
+	}
+	if n := f.count(t, &models.Property{}, "id = ?", hut.ID); n != 0 {
+		t.Error("the home should be gone")
 	}
 }
 

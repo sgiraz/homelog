@@ -263,9 +263,14 @@
           v-for="expense in expensesStore.expenses"
           :key="expense.id"
           :ref="(el) => registerRow(expense.id, el)"
-          class="p-3 sm:p-4 border border-line rounded-lg
-                 hover:bg-surface-2 transition-colors group"
+          class="p-3 sm:p-4 border border-line rounded-lg cursor-pointer
+                 hover:bg-surface-2 transition-colors group
+                 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
           :class="{ 'search-flash': isHighlighted(expense.id) }"
+          role="button"
+          tabindex="0"
+          @click="viewingExpense = expense"
+          @keydown.enter.self="viewingExpense = expense"
         >
           <div class="flex items-start justify-between gap-2">
             <div class="flex-1 min-w-0">
@@ -323,7 +328,7 @@
                 class="flex gap-1 justify-end mt-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 transition-opacity"
               >
                 <button
-                  @click="editExpense(expense)"
+                  @click.stop="editExpense(expense)"
                   class="p-1.5 text-blue-600 hover:text-blue-700 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded"
                   :aria-label="t('expenses.editAria')"
                 >
@@ -333,7 +338,7 @@
                 </button>
                 <button
                   v-if="!(expense.is_split && isExpenseSettled(expense))"
-                  @click="deleteExpenseConfirm(expense.id)"
+                  @click.stop="deleteExpenseConfirm(expense.id)"
                   class="p-1.5 text-danger-soft hover:bg-danger/10 rounded"
                   :aria-label="t('expenses.deleteAria')"
                 >
@@ -374,6 +379,15 @@
       @created="onExpenseCreated"
     />
 
+    <ExpenseDetailModal
+      v-if="viewingExpense"
+      :expense="viewingExpense"
+      :can-edit="isOwner(viewingExpense) && !viewingExpense.bill_id"
+      @close="viewingExpense = null"
+      @edit="(expense) => { viewingExpense = null; editExpense(expense) }"
+      @delete="(expense) => { viewingExpense = null; deleteExpenseConfirm(expense.id) }"
+    />
+
     <EditExpenseModal
       v-if="showEditExpense && editingExpense"
       :expense="editingExpense"
@@ -404,6 +418,7 @@ import DateRangeField from '@/components/common/DateRangeField.vue'
 import SelectField from '@/components/common/SelectField.vue'
 import AddExpenseModal from '@/components/expenses/AddExpenseModal.vue'
 import EditExpenseModal from '@/components/expenses/EditExpenseModal.vue'
+import ExpenseDetailModal from '@/components/expenses/ExpenseDetailModal.vue'
 import BalanceSection from '@/components/balance/BalanceSection.vue'
 import DebtsSection from '@/components/balance/DebtsSection.vue'
 import { apiErrorMessage } from '@/utils/apiError'
@@ -430,6 +445,7 @@ const activeTab = ref(validTabs.includes(route.query.tab) ? route.query.tab : 'l
 const showAddExpense = ref(false)
 const showEditExpense = ref(false)
 const editingExpense = ref(null)
+const viewingExpense = ref(null)
 const categories = ref([])
 const projects = ref([])
 const filtersOpen = ref(false)

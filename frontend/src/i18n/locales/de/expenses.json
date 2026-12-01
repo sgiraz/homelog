@@ -100,5 +100,15 @@
   "deleteConfirmTitle": "Ausgabe löschen",
   "deleteConfirmMessage": "Möchtest du diese Ausgabe wirklich löschen?",
   "deleteConfirmAction": "Löschen",
-  "deleteError": "Fehler beim Löschen: {error}"
+  "deleteError": "Fehler beim Löschen: {error}",
+  "detail": {
+    "title": "Ausgabendetails",
+    "date": "Datum",
+    "category": "Kategorie",
+    "project": "Projekt",
+    "shares": "Anteile",
+    "payer": "Bezahlt",
+    "partlySettled": "{amount} beglichen",
+    "longTermDebt": "Langfristige Schuld"
+  }
 }

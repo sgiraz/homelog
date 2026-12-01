@@ -279,15 +279,9 @@ async function saveEdit(prop) {
   }
 }
 
-// A shared home cannot be deleted (the API answers property_has_members): say
-// so before asking for a confirmation that would lead nowhere.
 // Deleting the primary home asks which of the household's other homes takes
 // its place; the only home of a household takes the household with it.
 async function deleteProperty(prop) {
-  if (prop.is_shared) {
-    window.$toast?.info(t('errors.property_has_members'))
-    return
-  }
   const siblings = householdSiblings(prop)
   // Home expenses are part of the household's balance: while the household
   // keeps other homes, such a home is archived, never deleted (the API answers
