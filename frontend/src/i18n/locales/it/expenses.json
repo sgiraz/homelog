@@ -72,6 +72,7 @@
     "categoryPlaceholder": "Seleziona categoria",
     "subcategoryLabel": "Sottocategoria (opzionale)",
     "subcategoryNone": "Nessuna sottocategoria",
+    "homeLabel": "Casa",
     "dateLabel": "Data *",
     "projectLabel": "Progetto (opzionale)",
     "projectNone": "Nessun progetto",
@@ -99,5 +100,15 @@
     "originalRateInfo": "(tasso: {rate})",
     "splitEditNotice": "Le persone coinvolte nella divisione non possono essere modificate. Se cambi l'importo, le quote verranno ricalcolate equamente. Per cambiare i membri, elimina e ricrea la spesa.",
     "saveChanges": "Salva Modifiche"
+  },
+  "detail": {
+    "title": "Dettagli spesa",
+    "date": "Data",
+    "category": "Categoria",
+    "project": "Progetto",
+    "shares": "Quote",
+    "payer": "Ha pagato",
+    "partlySettled": "{amount} saldati",
+    "longTermDebt": "Debito a lungo termine"
   }
 }

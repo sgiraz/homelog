@@ -22,28 +22,14 @@
           <option value="paid">{{ t('utilities.billsTab.statusPaid') }}</option>
         </select>
       </div>
-      <!-- Visible labels on phones: an empty date field renders blank on iOS and a
-           title is never shown on touch. -->
-      <div class="grid grid-cols-2 gap-2 sm:flex">
-        <label class="block min-w-0">
-          <span class="block text-xs text-ink-muted mb-1 sm:sr-only">{{ t('utilities.billsTab.dateFrom') }}</span>
-          <input
-            v-model="billDateFrom"
-            type="date"
-            class="w-0 min-w-full px-3 py-2.5 border border-line rounded-lg bg-surface text-ink text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-date-and-time-value]:min-h-[1.5em]"
-            :title="t('utilities.billsTab.dateFrom')"
-          />
-        </label>
-        <label class="block min-w-0">
-          <span class="block text-xs text-ink-muted mb-1 sm:sr-only">{{ t('utilities.billsTab.dateTo') }}</span>
-          <input
-            v-model="billDateTo"
-            type="date"
-            class="w-0 min-w-full px-3 py-2.5 border border-line rounded-lg bg-surface text-ink text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-date-and-time-value]:min-h-[1.5em]"
-            :title="t('utilities.billsTab.dateTo')"
-          />
-        </label>
-      </div>
+      <DateRangeField
+        :from="billDateFrom"
+        :to="billDateTo"
+        :from-label="t('utilities.billsTab.dateFrom')"
+        :to-label="t('utilities.billsTab.dateTo')"
+        clearable
+        @update:range="({ from, to }) => { billDateFrom = from; billDateTo = to }"
+      />
     </div>
 
     <!-- Bill Summary -->
@@ -222,6 +208,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useHighlight } from '@/composables/useHighlight'
 import { formatDate as _formatDate, formatPeriod as _formatPeriod, formatNumber as _formatNumber, formatCurrency as _formatCurrency, todayDateOnly } from '@/utils/dateFormatter'
 import Button from '@/components/common/Button.vue'
+import DateRangeField from '@/components/common/DateRangeField.vue'
 import AddBillModal from '@/components/utilities/AddBillModal.vue'
 import { apiErrorMessage } from '@/utils/apiError'
 

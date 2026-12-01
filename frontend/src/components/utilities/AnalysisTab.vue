@@ -20,16 +20,16 @@
           </button>
         </div>
       </div>
-      <div v-if="analysisPeriod === 'custom'" class="grid grid-cols-2 sm:flex gap-2 mt-3">
-        <label class="block min-w-0">
-          <span class="block text-xs text-ink-muted mb-1">{{ t('utilities.analysisTab.dateFrom') }}</span>
-          <input v-model="analysisFrom" type="date" class="w-0 min-w-full px-3 py-2.5 border border-line rounded-lg bg-surface text-ink text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-date-and-time-value]:min-h-[1.5em]" />
-        </label>
-        <label class="block min-w-0">
-          <span class="block text-xs text-ink-muted mb-1">{{ t('utilities.analysisTab.dateTo') }}</span>
-          <input v-model="analysisTo" type="date" class="w-0 min-w-full px-3 py-2.5 border border-line rounded-lg bg-surface text-ink text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-date-and-time-value]:min-h-[1.5em]" />
-        </label>
-      </div>
+      <DateRangeField
+        v-if="analysisPeriod === 'custom'"
+        class="mt-3"
+        :from="analysisFrom"
+        :to="analysisTo"
+        :from-label="t('utilities.analysisTab.dateFrom')"
+        :to-label="t('utilities.analysisTab.dateTo')"
+        clearable
+        @update:range="({ from, to }) => { analysisFrom = from; analysisTo = to }"
+      />
     </Card>
 
     <!-- Analysis KPIs -->
@@ -132,6 +132,7 @@ import { useSettingsStore } from '@/stores/settings'
 import { formatNumber as _formatNumber, formatCurrency as _formatCurrency, dateOnly, todayDateOnly } from '@/utils/dateFormatter'
 import Card from '@/components/common/Card.vue'
 import Button from '@/components/common/Button.vue'
+import DateRangeField from '@/components/common/DateRangeField.vue'
 import ReadingComparisonCard from '@/components/utilities/ReadingComparisonCard.vue'
 import CostAnalysisCard from '@/components/utilities/CostAnalysisCard.vue'
 

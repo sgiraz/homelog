@@ -15,6 +15,7 @@
     "categoryPlaceholder": "Select category",
     "subcategoryLabel": "Subcategory (optional)",
     "subcategoryNone": "No subcategory",
+    "homeLabel": "Home",
     "dateLabel": "Date *",
     "projectLabel": "Project (optional)",
     "projectNone": "No project",
@@ -99,5 +100,15 @@
   "deleteConfirmTitle": "Delete expense",
   "deleteConfirmMessage": "Are you sure you want to delete this expense?",
   "deleteConfirmAction": "Delete",
-  "deleteError": "Deletion error: {error}"
+  "deleteError": "Deletion error: {error}",
+  "detail": {
+    "title": "Expense details",
+    "date": "Date",
+    "category": "Category",
+    "project": "Project",
+    "shares": "Shares",
+    "payer": "Paid",
+    "partlySettled": "{amount} settled",
+    "longTermDebt": "Long-term debt"
+  }
 }
