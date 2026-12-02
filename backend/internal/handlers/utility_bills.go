@@ -23,6 +23,14 @@ func dateOnly(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
+// paidOn is the payment date the client gave, or today.
+func paidOn(date *time.Time) time.Time {
+	if date != nil {
+		return *date
+	}
+	return dateOnly(time.Now())
+}
+
 // parseOptionalDate parses an optional "YYYY-MM-DD" client date into a date-only
 // value. A full ISO timestamp is refused: toISOString() renders in UTC and has
 // already lost the user's calendar day.
@@ -190,82 +198,93 @@ func (h *UtilityHandler) AddBill(c *gin.Context) {
 		PDFURL:                input.PDFURL,
 	}
 
-	if err := h.db.Create(&bill).Error; err != nil {
-		apierr.Fail(c, http.StatusInternalServerError, "server_error", "Failed to add bill")
-		return
-	}
-
-	// Load utility + user reading relations
-	h.db.Preload("Utility").Preload("UserReading").First(&bill, bill.ID)
-
-	// Create ServiceCommunication if communication text was provided
-	if input.CommunicationText != "" {
-		comm := models.ServiceCommunication{
-			UtilityID:   uint(utilityID),
-			BillID:      &bill.ID,
-			Type:        "info",
-			Title:       "Comunicazione",
-			Content:     input.CommunicationText,
-			IsImportant: true,
-		}
-		if err := h.db.Create(&comm).Error; err != nil {
-			log.Printf("⚠️  Failed to create communication for bill %d: %v", bill.ID, err)
-		}
-	}
-
-	// Detect price changes for fixed-cost services
-	if !utility.IsMetered {
-		h.detectPriceChange(&utility, &bill)
-	}
-
 	// Create installments. Non-installment services (or missing breakdown) get
 	// a single implicit installment carrying the full bill, so the payment flow
-	// is uniform.
+	// is uniform. Each is created unpaid; paidOn holds the payment date of those
+	// marked paid, which markInstallmentPaid applies with their expense.
 	var installments []models.BillInstallment
+	var paidOnDates []*time.Time
 	if utility.IsInstallmentBased && len(input.Installments) > 0 {
 		for i, in := range input.Installments {
 			installments = append(installments, models.BillInstallment{
-				BillID:  bill.ID,
 				Number:  in.Number,
 				DueDate: in.DueDate,
 				Amount:  in.Amount,
-				IsPaid:  in.IsPaid,
-				PaidAt:  installmentPaidAt[i],
 			})
+			var date *time.Time
+			if in.IsPaid {
+				d := paidOn(installmentPaidAt[i])
+				date = &d
+			}
+			paidOnDates = append(paidOnDates, date)
 		}
 	} else {
-		var paidAt *time.Time
-		if input.IsPaid {
-			if billPaidDate != nil {
-				paidAt = billPaidDate
-			} else {
-				today := dateOnly(time.Now())
-				paidAt = &today
-			}
-		}
 		installments = append(installments, models.BillInstallment{
-			BillID:  bill.ID,
 			Number:  1,
 			DueDate: bill.DueDate,
 			Amount:  bill.AmountTotal,
-			IsPaid:  input.IsPaid,
-			PaidAt:  paidAt,
 		})
-	}
-	for i := range installments {
-		if err := h.db.Create(&installments[i]).Error; err != nil {
-			log.Printf("⚠️  Failed to create installment for bill %d: %v", bill.ID, err)
-			continue
+		var date *time.Time
+		if input.IsPaid {
+			d := paidOn(billPaidDate)
+			date = &d
 		}
-		if installments[i].IsPaid {
-			if err := h.autoCreateExpenseFromInstallment(userID, &installments[i]); err != nil {
-				log.Printf("⚠️  Failed to auto-create expense for bill %d inst %d: %v", bill.ID, installments[i].ID, err)
-			}
-		}
+		paidOnDates = append(paidOnDates, date)
 	}
 
-	// Sync bill.IsPaid with installments aggregate state
-	h.syncBillPaidState(&bill)
+	// The bill lands with its installments and their expenses, or not at all:
+	// a bill shown as paid without its expense would be missing from the
+	// expenses and the balance.
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		th := &UtilityHandler{db: tx}
+		if err := tx.Create(&bill).Error; err != nil {
+			return err
+		}
+
+		// Load utility + user reading relations
+		tx.Preload("Utility").Preload("UserReading").First(&bill, bill.ID)
+
+		// Create ServiceCommunication if communication text was provided
+		if input.CommunicationText != "" {
+			comm := models.ServiceCommunication{
+				UtilityID:   uint(utilityID),
+				BillID:      &bill.ID,
+				Type:        "info",
+				Title:       "Comunicazione",
+				Content:     input.CommunicationText,
+				IsImportant: true,
+			}
+			if err := tx.Create(&comm).Error; err != nil {
+				log.Printf("⚠️  Failed to create communication for bill %d: %v", bill.ID, err)
+			}
+		}
+
+		// Detect price changes for fixed-cost services
+		if !utility.IsMetered {
+			th.detectPriceChange(&utility, &bill)
+		}
+
+		for i := range installments {
+			installments[i].BillID = bill.ID
+			if err := tx.Create(&installments[i]).Error; err != nil {
+				return err
+			}
+			if paidOnDates[i] != nil {
+				if err := th.markInstallmentPaid(userID, &installments[i], *paidOnDates[i]); err != nil {
+					return err
+				}
+			}
+		}
+
+		// Sync bill.IsPaid with installments aggregate state
+		th.syncBillPaidState(&bill)
+		return nil
+	})
+	if err != nil {
+		log.Printf("⚠️  Failed to add bill to utility %d: %v", utilityID, err)
+		apierr.Fail(c, http.StatusInternalServerError, "server_error", "Failed to add bill")
+		return
+	}
 
 	c.JSON(http.StatusCreated, bill)
 }
@@ -487,16 +506,10 @@ func (h *UtilityHandler) UpdateBill(c *gin.Context) {
 	inst := &installments[0]
 	wasPaid := inst.IsPaid
 	if *input.IsPaid && !wasPaid {
-		inst.IsPaid = true
-		if paidDate != nil {
-			inst.PaidAt = paidDate
-		} else {
-			today := dateOnly(time.Now())
-			inst.PaidAt = &today
-		}
-		h.db.Save(inst)
-		if err := h.autoCreateExpenseFromInstallment(userID, inst); err != nil {
+		if err := h.markInstallmentPaid(userID, inst, paidOn(paidDate)); err != nil {
 			log.Printf("⚠️  Failed to auto-create expense for bill %d: %v", bill.ID, err)
+			apierr.Fail(c, http.StatusInternalServerError, "server_error", "Failed to create the bill's expense")
+			return
 		}
 	} else if !*input.IsPaid && wasPaid {
 		if h.isInstallmentLocked(inst.ID) {
@@ -627,16 +640,10 @@ func (h *UtilityHandler) UpdateBillInstallment(c *gin.Context) {
 
 	wasPaid := inst.IsPaid
 	if input.IsPaid && !wasPaid {
-		inst.IsPaid = true
-		if paidAt != nil {
-			inst.PaidAt = paidAt
-		} else {
-			today := dateOnly(time.Now())
-			inst.PaidAt = &today
-		}
-		h.db.Save(&inst)
-		if err := h.autoCreateExpenseFromInstallment(userID, &inst); err != nil {
+		if err := h.markInstallmentPaid(userID, &inst, paidOn(paidAt)); err != nil {
 			log.Printf("⚠️  Failed to auto-create expense for installment %d: %v", inst.ID, err)
+			apierr.Fail(c, http.StatusInternalServerError, "server_error", "Failed to create the instalment's expense")
+			return
 		}
 	} else if !input.IsPaid && wasPaid {
 		if h.isInstallmentLocked(inst.ID) {
@@ -761,48 +768,52 @@ func (h *UtilityHandler) UpdateBillFull(c *gin.Context) {
 	bill.ProviderReadingF3 = input.ProviderReadingF3
 	bill.ProviderReading = input.ProviderReading
 
-	if err := h.db.Save(&bill).Error; err != nil {
+	// The edits and the payment land together: a payment whose expense fails
+	// must not leave the bill edited and marked paid without it.
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		th := &UtilityHandler{db: tx}
+		if err := tx.Save(&bill).Error; err != nil {
+			return err
+		}
+
+		// For single-installment bills, propagate the is_paid toggle to the installment.
+		// For installment-based bills (N>1), is_paid is derived from installments — ignore payload.
+		if len(installments) <= 1 {
+			if len(installments) == 0 {
+				inst := models.BillInstallment{BillID: bill.ID, Number: 1, DueDate: bill.DueDate, Amount: bill.AmountTotal}
+				if err := tx.Create(&inst).Error; err != nil {
+					return err
+				}
+				installments = []models.BillInstallment{inst}
+			}
+			inst := &installments[0]
+			// Keep single installment amount/due_date in sync with bill edits
+			inst.Amount = bill.AmountTotal
+			inst.DueDate = bill.DueDate
+			wasPaid := inst.IsPaid
+			if input.IsPaid && !wasPaid {
+				if err := th.markInstallmentPaid(userID, inst, paidOn(paidDate)); err != nil {
+					return err
+				}
+			} else if !input.IsPaid && wasPaid {
+				inst.IsPaid = false
+				inst.PaidAt = nil
+				th.deleteExpenseForInstallment(inst)
+				inst.ExpenseID = nil
+				tx.Save(inst)
+			} else {
+				tx.Save(inst)
+			}
+		}
+
+		th.syncBillPaidState(&bill)
+		return nil
+	})
+	if err != nil {
+		log.Printf("⚠️  Failed to update bill %d: %v", bill.ID, err)
 		apierr.Fail(c, http.StatusInternalServerError, "server_error", "Failed to update bill")
 		return
 	}
-
-	// For single-installment bills, propagate the is_paid toggle to the installment.
-	// For installment-based bills (N>1), is_paid is derived from installments — ignore payload.
-	if len(installments) <= 1 {
-		if len(installments) == 0 {
-			inst := models.BillInstallment{BillID: bill.ID, Number: 1, DueDate: bill.DueDate, Amount: bill.AmountTotal}
-			h.db.Create(&inst)
-			installments = []models.BillInstallment{inst}
-		}
-		inst := &installments[0]
-		// Keep single installment amount/due_date in sync with bill edits
-		inst.Amount = bill.AmountTotal
-		inst.DueDate = bill.DueDate
-		wasPaid := inst.IsPaid
-		if input.IsPaid && !wasPaid {
-			inst.IsPaid = true
-			if paidDate != nil {
-				inst.PaidAt = paidDate
-			} else {
-				today := dateOnly(time.Now())
-				inst.PaidAt = &today
-			}
-			h.db.Save(inst)
-			if err := h.autoCreateExpenseFromInstallment(userID, inst); err != nil {
-				log.Printf("⚠️  Failed to auto-create expense for bill %d: %v", bill.ID, err)
-			}
-		} else if !input.IsPaid && wasPaid {
-			inst.IsPaid = false
-			inst.PaidAt = nil
-			h.deleteExpenseForInstallment(inst)
-			inst.ExpenseID = nil
-			h.db.Save(inst)
-		} else {
-			h.db.Save(inst)
-		}
-	}
-
-	h.syncBillPaidState(&bill)
 
 	// Handle communication text: update/create/delete
 	var existingComm models.ServiceCommunication

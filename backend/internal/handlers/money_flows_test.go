@@ -73,6 +73,7 @@ func wireMoneyRoutes(db *gorm.DB) *gin.Engine {
 	p.DELETE("/settlements/:id", settle.Delete)
 	p.POST("/utilities/:id/bills", util.AddBill)
 	p.PUT("/utilities/:id/bills/:billId", util.UpdateBill)
+	p.PUT("/utilities/:id/bills/:billId/full", util.UpdateBillFull)
 	p.PATCH("/utilities/:id/bills/:billId/installments/:instId", util.UpdateBillInstallment)
 	p.DELETE("/utilities/:id/bills/:billId", util.DeleteBill)
 	p.DELETE("/settings/account", settings.DeleteAccount)
