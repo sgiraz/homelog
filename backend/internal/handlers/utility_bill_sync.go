@@ -10,6 +10,7 @@ import (
 	"github.com/sgiraz/homelog/internal/database"
 	"github.com/sgiraz/homelog/internal/i18n"
 	"github.com/sgiraz/homelog/internal/models"
+	"gorm.io/gorm"
 )
 
 // deleteExpenseForInstallment removes the auto-created expense (and its splits)
@@ -65,6 +66,27 @@ func (h *UtilityHandler) detectPriceChange(utility *models.Utility, newBill *mod
 	// Update utility recurring_amount to latest price
 	h.db.Model(utility).Update("recurring_amount", newBill.AmountTotal)
 	log.Printf("💰 Price change detected for utility %d: %.2f → %.2f", utility.ID, prevBill.AmountTotal, newBill.AmountTotal)
+}
+
+// markInstallmentPaid marks an installment paid on paidAt and creates its
+// expense in one transaction. A paid installment without its expense shows as
+// paid while it is missing from the expenses and the balance, so if the
+// expense cannot be created the installment stays unpaid and the error is
+// returned.
+func (h *UtilityHandler) markInstallmentPaid(userID uint, inst *models.BillInstallment, paidAt time.Time) error {
+	before := *inst
+	err := h.db.Transaction(func(tx *gorm.DB) error {
+		inst.IsPaid = true
+		inst.PaidAt = &paidAt
+		if err := tx.Save(inst).Error; err != nil {
+			return fmt.Errorf("could not mark installment paid: %w", err)
+		}
+		return (&UtilityHandler{db: tx}).autoCreateExpenseFromInstallment(userID, inst)
+	})
+	if err != nil {
+		*inst = before
+	}
+	return err
 }
 
 // autoCreateExpenseFromInstallment creates an expense automatically for a single installment.
@@ -259,7 +281,9 @@ func (h *UtilityHandler) autoCreateExpenseFromInstallment(userID uint, inst *mod
 				split.SettledAmount = splitAmount
 				split.SettledAt = &now
 			}
-			h.db.Create(&split)
+			if err := h.db.Create(&split).Error; err != nil {
+				return fmt.Errorf("could not create split for member %d: %w", mid, err)
+			}
 		}
 		log.Printf("✅ Auto-created expense ID=%d '%s' €%.2f for bill ID=%d inst ID=%d (split among %d members)", expense.ID, description, expense.Amount, bill.ID, inst.ID, len(allMemberIDs))
 	} else {
@@ -269,7 +293,9 @@ func (h *UtilityHandler) autoCreateExpenseFromInstallment(userID uint, inst *mod
 	// Back-link the expense on the installment
 	expenseID := expense.ID
 	inst.ExpenseID = &expenseID
-	h.db.Model(inst).Update("expense_id", expenseID)
+	if err := h.db.Model(inst).Update("expense_id", expenseID).Error; err != nil {
+		return fmt.Errorf("could not link expense %d to installment %d: %w", expenseID, inst.ID, err)
+	}
 	return nil
 }
 
@@ -327,15 +353,13 @@ func (h *UtilityHandler) RunDomiciliationSweep() {
 			continue
 		}
 
-		inst.IsPaid = true
 		// The paidAt = now fallback must be date-only too (see dateOnly).
 		paidAt := dateOnly(inst.DueDate)
 		if inst.DueDate.After(now) {
 			paidAt = dateOnly(now)
 		}
-		inst.PaidAt = &paidAt
-		h.db.Save(inst)
-		if err := h.autoCreateExpenseFromInstallment(userID, inst); err != nil {
+		// Left unpaid on failure, so the next sweep tries again.
+		if err := h.markInstallmentPaid(userID, inst, paidAt); err != nil {
 			log.Printf("⚠️  Domiciliation sweep: auto-create expense failed for installment %d: %v", inst.ID, err)
 			continue
 		}
