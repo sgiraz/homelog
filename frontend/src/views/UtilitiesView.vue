@@ -330,7 +330,7 @@ const alerts = computed(() => {
 
 const typeOrder = {
   electricity: 0, gas: 1, water: 2, waste: 3,
-  internet: 4, insurance: 5, affitto: 6, mutuo: 7
+  internet: 4, insurance: 5, rent: 6, mortgage: 7
 }
 
 const sortedUtilities = computed(() => {
@@ -413,7 +413,7 @@ const MortgageIcon = {
 function getUtilityIcon(type) {
   const icons = {
     electricity: ElectricityIcon, gas: GasIcon, water: WaterIcon, waste: WasteIcon,
-    internet: InternetIcon, insurance: InsuranceIcon, affitto: RentIcon, mutuo: MortgageIcon
+    internet: InternetIcon, insurance: InsuranceIcon, rent: RentIcon, mortgage: MortgageIcon
   }
   return icons[type] || ElectricityIcon
 }

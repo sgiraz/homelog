@@ -60,9 +60,9 @@ func main() {
 	}
 
 	if steps := database.PendingUpgrades(db); len(steps) > 0 {
-		log.Fatalf("❌ This database comes from HomeLog 2026.09.11 or earlier (%s). Stop HomeLog, back up the data folder, "+
+		log.Fatalf("❌ This database comes from an older HomeLog (%s). Stop HomeLog, back up the data folder, "+
 			"run the upgrade tool once (docker compose run --rm homelog ./upgrade), then start HomeLog again. "+
-			"See https://docs.homelog.dev/guide/self-hosting#upgrading-from-2026-09-11-or-earlier", strings.Join(steps, "; "))
+			"See https://docs.homelog.dev/guide/self-hosting#upgrading-an-older-database", strings.Join(steps, "; "))
 	}
 
 	// Auto-migrate models

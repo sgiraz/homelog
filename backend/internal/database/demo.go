@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/sgiraz/homelog/internal/i18n"
 	"github.com/sgiraz/homelog/internal/models"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
@@ -45,7 +46,6 @@ var demoTables = []string{
 	"expenses",
 	"expense_templates",
 	"bill_templates",
-	"contract_templates",
 	"project_members",
 	"projects",
 	"notifications",
@@ -121,13 +121,20 @@ func SeedDemoIfNeeded(db *gorm.DB) error {
 	return ResetDemoData(db)
 }
 
-// seedDemoData builds a realistic Italian household: one property, three
-// members, a mix of metered and fixed utilities with bills/readings, a spread
-// of expenses (some split) across the last few months, a settlement, and two
-// projects. It is written against the GORM models so it can never drift from
-// the schema. Created via .Create() so the FTS AfterSave hooks repopulate
-// search_index automatically.
+// seedDemoData builds a realistic household in the demo language (see
+// demoLanguage): one property, three members, a mix of metered and fixed
+// utilities with bills/readings, a spread of expenses (some split) across the
+// last few months, a settlement, and two projects. The words come from the
+// language's catalogue; the structure is the same in every language. It is
+// written against the GORM models so it can never drift from the schema.
+// Created via .Create() so the FTS AfterSave hooks repopulate search_index
+// automatically.
 func seedDemoData(db *gorm.DB) error {
+	lang := demoLanguage()
+	c, err := loadDemoCatalogue(lang)
+	if err != nil {
+		return err
+	}
 	now := time.Now()
 	daysAgo := func(d int) time.Time { return now.AddDate(0, 0, -d) }
 	f := func(v float64) *float64 { return &v }
@@ -148,7 +155,7 @@ func seedDemoData(db *gorm.DB) error {
 	user := models.User{
 		Email:        DemoEmail,
 		PasswordHash: string(hash),
-		Name:         "Mario Rossi",
+		Name:         c.AccountName,
 		Role:         "admin",
 		IsActive:     true,
 	}
@@ -156,21 +163,23 @@ func seedDemoData(db *gorm.DB) error {
 		return err
 	}
 
-	settings := models.NewUserSettings(user.ID, models.DefaultLanguage)
+	settings := models.NewUserSettings(user.ID, lang)
+	settings.Currency = c.Currency
 	settings.OnboardingCompleted = true
 	if err := db.Create(&settings).Error; err != nil {
 		return err
 	}
 
-	household := models.Household{Name: "Main Home"}
+	homeName := i18n.T(lang, "property.default_name")
+	household := models.Household{Name: homeName}
 	if err := db.Create(&household).Error; err != nil {
 		return err
 	}
 	property := models.Property{
 		HouseholdID: household.ID,
 		UserID:      user.ID,
-		Name:        "Main Home",
-		Address:     "12 Elm Street",
+		Name:        homeName,
+		Address:     c.Address,
 		Type:        "owned",
 		StartDate:   now.AddDate(-3, 0, 0),
 		IsCurrent:   true,
@@ -188,11 +197,11 @@ func seedDemoData(db *gorm.DB) error {
 		return err
 	}
 
-	// Members: Mario (the account), Anna (partner), Luca (child).
-	mario := models.HouseholdMember{HouseholdID: household.ID, UserID: &user.ID, Name: "Mario", Role: "admin", IsVirtual: false}
-	anna := models.HouseholdMember{HouseholdID: household.ID, Name: "Anna", Role: "partner", IsVirtual: true}
-	luca := models.HouseholdMember{HouseholdID: household.ID, Name: "Luca", Role: "child", IsVirtual: true}
-	for _, m := range []*models.HouseholdMember{&mario, &anna, &luca} {
+	// Members: the account holder, a partner and a child.
+	holder := models.HouseholdMember{HouseholdID: household.ID, UserID: &user.ID, Name: c.Members.Account, Role: "admin", IsVirtual: false}
+	partner := models.HouseholdMember{HouseholdID: household.ID, Name: c.Members.Partner, Role: "partner", IsVirtual: true}
+	child := models.HouseholdMember{HouseholdID: household.ID, Name: c.Members.Child, Role: "child", IsVirtual: true}
+	for _, m := range []*models.HouseholdMember{&holder, &partner, &child} {
 		if err := db.Create(m).Error; err != nil {
 			return err
 		}
@@ -200,32 +209,32 @@ func seedDemoData(db *gorm.DB) error {
 
 	// ---- Utilities -------------------------------------------------------
 	elec := models.Utility{
-		UserID: user.ID, PropertyID: property.ID, Type: "electricity", Provider: "Volta Energy",
-		CustomerCode: "IT001E12345678", ServiceCode: "IT001E12345678", Address: property.Address,
+		UserID: user.ID, PropertyID: property.ID, Type: "electricity", Provider: c.Utilities.Electricity.Provider,
+		CustomerCode: c.Utilities.Electricity.CustomerCode, ServiceCode: c.Utilities.Electricity.ServiceCode, Address: property.Address,
 		StartDate: now.AddDate(-3, 0, 0), IsActive: true, IsMetered: true, PowerCapacity: 3.0,
-		DefaultCategoryID: f0(catID("home")), PaidByMemberID: &mario.ID,
+		DefaultCategoryID: f0(catID("home")), PaidByMemberID: &holder.ID,
 		BillingInterval: 2, BillingUnit: "month",
 	}
 	gas := models.Utility{
-		UserID: user.ID, PropertyID: property.ID, Type: "gas", Provider: "Blue Flame Gas",
-		CustomerCode: "123456789", ServiceCode: "00123456789012", Address: property.Address,
+		UserID: user.ID, PropertyID: property.ID, Type: "gas", Provider: c.Utilities.Gas.Provider,
+		CustomerCode: c.Utilities.Gas.CustomerCode, ServiceCode: c.Utilities.Gas.ServiceCode, Address: property.Address,
 		StartDate: now.AddDate(-3, 0, 0), IsActive: true, IsMetered: true,
-		DefaultCategoryID: f0(catID("home")), PaidByMemberID: &mario.ID,
+		DefaultCategoryID: f0(catID("home")), PaidByMemberID: &holder.ID,
 		BillingInterval: 2, BillingUnit: "month", IsInstallmentBased: true,
 	}
 	water := models.Utility{
-		UserID: user.ID, PropertyID: property.ID, Type: "water", Provider: "City Water",
-		CustomerCode: "W-998877", Address: property.Address,
+		UserID: user.ID, PropertyID: property.ID, Type: "water", Provider: c.Utilities.Water.Provider,
+		CustomerCode: c.Utilities.Water.CustomerCode, ServiceCode: c.Utilities.Water.ServiceCode, Address: property.Address,
 		StartDate: now.AddDate(-3, 0, 0), IsActive: true, IsMetered: true, IsDomiciled: true,
-		DefaultCategoryID: f0(catID("home")), PaidByMemberID: &mario.ID,
+		DefaultCategoryID: f0(catID("home")), PaidByMemberID: &holder.ID,
 		BillingInterval: 3, BillingUnit: "month",
 	}
 	internet := models.Utility{
-		UserID: user.ID, PropertyID: property.ID, Type: "internet", Provider: "Fibernet",
-		CustomerCode: "FW-456123", Address: property.Address,
+		UserID: user.ID, PropertyID: property.ID, Type: "internet", Provider: c.Utilities.Internet.Provider,
+		CustomerCode: c.Utilities.Internet.CustomerCode, ServiceCode: c.Utilities.Internet.ServiceCode, Address: property.Address,
 		StartDate: now.AddDate(-2, 0, 0), IsActive: true, IsMetered: false,
 		RecurringAmount: f(29.95), BillingInterval: 1, BillingUnit: "month",
-		DefaultCategoryID: f0(catID("technology")), PaidByMemberID: &mario.ID, IsDomiciled: true,
+		DefaultCategoryID: f0(catID("technology")), PaidByMemberID: &holder.ID, IsDomiciled: true,
 	}
 	for _, u := range []*models.Utility{&elec, &gas, &water, &internet} {
 		if err := db.Create(u).Error; err != nil {
@@ -233,7 +242,7 @@ func seedDemoData(db *gorm.DB) error {
 		}
 	}
 
-	// ---- Meter readings (autoletture) -----------------------------------
+	// ---- Meter readings (self-readings) ---------------------------------
 	readings := []models.MeterReading{
 		{UtilityID: elec.ID, ReadingDate: daysAgo(120), ValueF1: f(1840), ValueF2: f(1210), ValueF3: f(980), Source: "manual"},
 		{UtilityID: elec.ID, ReadingDate: daysAgo(60), ValueF1: f(1995), ValueF2: f(1300), ValueF3: f(1055), Source: "manual"},
@@ -281,8 +290,8 @@ func seedDemoData(db *gorm.DB) error {
 
 	// A bill-derived communication (price change announcement).
 	if err := db.Create(&models.ServiceCommunication{
-		UtilityID: elec.ID, Type: "price_change", Title: "Updated pricing",
-		Content:        "From the next billing period the energy price follows the new market conditions.",
+		UtilityID: elec.ID, Type: "price_change", Title: c.Communication.Title,
+		Content:        c.Communication.Content,
 		ActionDeadline: tptr(now.AddDate(0, 1, 0)), IsImportant: true, IsRead: false,
 	}).Error; err != nil {
 		return err
@@ -290,14 +299,14 @@ func seedDemoData(db *gorm.DB) error {
 
 	// ---- Projects --------------------------------------------------------
 	bathroomProject := models.Project{
-		UserID: user.ID, PropertyID: &property.ID, Name: "Bathroom Renovation", Icon: "🛁",
+		UserID: user.ID, PropertyID: &property.ID, Name: c.Projects.Bathroom.Name, Icon: "🛁",
 		Budget: 6000, StartDate: daysAgo(90), EndDate: now.AddDate(0, 2, 0), Status: "active",
-		Description: "Full renovation of the main bathroom.",
+		Description: c.Projects.Bathroom.Description,
 	}
 	holidayProject := models.Project{
-		UserID: user.ID, PropertyID: &property.ID, Name: "Summer Holiday", Icon: "🏖️",
+		UserID: user.ID, PropertyID: &property.ID, Name: c.Projects.Holiday.Name, Icon: "🏖️",
 		Budget: 2500, StartDate: daysAgo(40), EndDate: now.AddDate(0, 3, 0), Status: "active",
-		Description: "A week at the seaside in August.",
+		Description: c.Projects.Holiday.Description,
 	}
 	for _, p := range []*models.Project{&bathroomProject, &holidayProject} {
 		if err := db.Create(p).Error; err != nil {
@@ -331,24 +340,24 @@ func seedDemoData(db *gorm.DB) error {
 		return nil
 	}
 
-	all := []uint{mario.ID, anna.ID, luca.ID}
-	couple := []uint{mario.ID, anna.ID}
+	all := []uint{holder.ID, partner.ID, child.ID}
+	couple := []uint{holder.ID, partner.ID}
 
 	expenses := []struct {
 		e     models.Expense
 		among []uint
 	}{
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("food_dining"), Amount: 84.30, Date: daysAgo(3), Description: "Weekly groceries", PaidByMemberID: mario.ID, IsSplit: true}, all},
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("food_dining"), Amount: 42.00, Date: daysAgo(10), Description: "Dinner out", PaidByMemberID: anna.ID, IsSplit: true}, couple},
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("transport"), Amount: 60.00, Date: daysAgo(7), Description: "Fuel", PaidByMemberID: mario.ID, IsSplit: false}, nil},
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("entertainment"), Amount: 13.99, Date: daysAgo(15), Description: "Streaming subscription", PaidByMemberID: mario.ID, IsSplit: true}, all},
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("family"), Amount: 120.00, Date: daysAgo(22), Description: "School supplies for Luca", PaidByMemberID: anna.ID, IsSplit: false}, nil},
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, PropertyID: &property.ID, CategoryID: catID("home"), Amount: 220.00, Date: daysAgo(35), Description: "Plumber", PaidByMemberID: mario.ID, IsSplit: true}, couple},
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("food_dining"), Amount: 79.10, Date: daysAgo(45), Description: "Supermarket", PaidByMemberID: mario.ID, IsSplit: true}, all},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("food_dining"), Amount: 84.30, Date: daysAgo(3), Description: c.Expenses.WeeklyGroceries, PaidByMemberID: holder.ID, IsSplit: true}, all},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("food_dining"), Amount: 42.00, Date: daysAgo(10), Description: c.Expenses.DinnerOut, PaidByMemberID: partner.ID, IsSplit: true}, couple},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("transport"), Amount: 60.00, Date: daysAgo(7), Description: c.Expenses.Fuel, PaidByMemberID: holder.ID, IsSplit: false}, nil},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("entertainment"), Amount: 13.99, Date: daysAgo(15), Description: c.Expenses.Streaming, PaidByMemberID: holder.ID, IsSplit: true}, all},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("family"), Amount: 120.00, Date: daysAgo(22), Description: c.Expenses.SchoolSupplies, PaidByMemberID: partner.ID, IsSplit: false}, nil},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, PropertyID: &property.ID, CategoryID: catID("home"), Amount: 220.00, Date: daysAgo(35), Description: c.Expenses.Plumber, PaidByMemberID: holder.ID, IsSplit: true}, couple},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("food_dining"), Amount: 79.10, Date: daysAgo(45), Description: c.Expenses.Supermarket, PaidByMemberID: holder.ID, IsSplit: true}, all},
 		// Project-linked expenses
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, PropertyID: &property.ID, CategoryID: catID("home"), ProjectID: &bathroomProject.ID, Amount: 1850.00, Date: daysAgo(60), Description: "Tiles and fixtures", PaidByMemberID: mario.ID, IsSplit: true}, couple},
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, PropertyID: &property.ID, CategoryID: catID("home"), ProjectID: &bathroomProject.ID, Amount: 900.00, Date: daysAgo(20), Description: "Labour deposit", PaidByMemberID: mario.ID, IsSplit: false}, nil},
-		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("entertainment"), ProjectID: &holidayProject.ID, Amount: 450.00, Date: daysAgo(12), Description: "Hotel deposit", PaidByMemberID: anna.ID, IsSplit: true}, all},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, PropertyID: &property.ID, CategoryID: catID("home"), ProjectID: &bathroomProject.ID, Amount: 1850.00, Date: daysAgo(60), Description: c.Expenses.Tiles, PaidByMemberID: holder.ID, IsSplit: true}, couple},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, PropertyID: &property.ID, CategoryID: catID("home"), ProjectID: &bathroomProject.ID, Amount: 900.00, Date: daysAgo(20), Description: c.Expenses.LabourDeposit, PaidByMemberID: holder.ID, IsSplit: false}, nil},
+		{models.Expense{UserID: user.ID, HouseholdID: household.ID, CategoryID: catID("entertainment"), ProjectID: &holidayProject.ID, Amount: 450.00, Date: daysAgo(12), Description: c.Expenses.HotelDeposit, PaidByMemberID: partner.ID, IsSplit: true}, all},
 	}
 	for _, x := range expenses {
 		if err := addExpense(x.e, x.among); err != nil {
@@ -356,31 +365,31 @@ func seedDemoData(db *gorm.DB) error {
 		}
 	}
 
-	// ---- A settlement (Anna repays Mario part of a shared expense) -----
+	// ---- A settlement (the partner repays part of a shared expense) ----
 	if err := db.Create(&models.Settlement{
-		HouseholdID: household.ID, FromMemberID: anna.ID, ToMemberID: mario.ID,
-		Amount: 28.10, Date: daysAgo(2), PaymentMethod: "satispay", Note: "Share of the weekly groceries",
+		HouseholdID: household.ID, FromMemberID: partner.ID, ToMemberID: holder.ID,
+		Amount: 28.10, Date: daysAgo(2), PaymentMethod: "satispay", Note: c.Settlements.GroceriesShare,
 	}).Error; err != nil {
 		return err
 	}
 
 	// ---- A long-term debt, partly repaid ---------------------------------
-	// Anna fronted the deposit on the new house. Left in the running balance
+	// The partner fronted the deposit on the new house. Left in the running balance
 	// it would swallow every ordinary expense between the two of them, so it
-	// lives in its own ledger (Expense.IsLongTermDebt) and Mario pays it back
-	// at his own pace — the Debts tab shows the remainder and the progress.
+	// lives in its own ledger (Expense.IsLongTermDebt) and the holder pays it back
+	// at their own pace — the Debts tab shows the remainder and the progress.
 	deposit := models.Expense{
 		UserID: user.ID, HouseholdID: household.ID, PropertyID: &property.ID, CategoryID: catID("home"),
-		Amount: 12000, Date: daysAgo(75), Description: "House purchase deposit",
-		PaidByMemberID: anna.ID, IsSplit: true, IsLongTermDebt: true,
+		Amount: 12000, Date: daysAgo(75), Description: c.Expenses.HouseDeposit,
+		PaidByMemberID: partner.ID, IsSplit: true, IsLongTermDebt: true,
 	}
 	if err := db.Create(&deposit).Error; err != nil {
 		return err
 	}
 	depositShare := round2(deposit.Amount / 2)
-	debtSplit := models.ExpenseSplit{ExpenseID: deposit.ID, MemberID: mario.ID, Amount: depositShare}
+	debtSplit := models.ExpenseSplit{ExpenseID: deposit.ID, MemberID: holder.ID, Amount: depositShare}
 	payerSplit := models.ExpenseSplit{
-		ExpenseID: deposit.ID, MemberID: anna.ID, Amount: depositShare,
+		ExpenseID: deposit.ID, MemberID: partner.ID, Amount: depositShare,
 		SettledAmount: depositShare, IsSettled: true, SettledAt: tptr(deposit.Date),
 	}
 	for _, sp := range []*models.ExpenseSplit{&debtSplit, &payerSplit} {
@@ -396,9 +405,9 @@ func seedDemoData(db *gorm.DB) error {
 		method string
 	}{{800, 50, "bank_transfer"}, {500, 20, "bank_transfer"}} {
 		repayment := models.Settlement{
-			HouseholdID: household.ID, FromMemberID: mario.ID, ToMemberID: anna.ID,
+			HouseholdID: household.ID, FromMemberID: holder.ID, ToMemberID: partner.ID,
 			Amount: r.amount, Date: daysAgo(r.day), PaymentMethod: r.method,
-			Note: "Deposit instalment", TargetExpenseID: &deposit.ID,
+			Note: c.Settlements.DepositInstalment, TargetExpenseID: &deposit.ID,
 		}
 		if err := db.Create(&repayment).Error; err != nil {
 			return err

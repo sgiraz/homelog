@@ -1,0 +1,41 @@
+{
+  "currency": "EUR",
+  "account_name": "Jonas Becker",
+  "address": "Lindenstraße 12",
+  "members": {
+    "account": "Jonas",
+    "partner": "Lena",
+    "child": "Paul"
+  },
+  "utilities": {
+    "electricity": { "provider": "Volta Strom", "customer_code": "VS-204518", "service_code": "DE0001234567890000000000000012345" },
+    "gas": { "provider": "Blauflamme Gas", "customer_code": "BG-123456", "service_code": "DE0009876543210000000000000067890" },
+    "water": { "provider": "Stadtwerke Wasser", "customer_code": "SW-998877", "service_code": "WZ-40217" },
+    "internet": { "provider": "Glasnetz", "customer_code": "GN-456123", "service_code": "GN-2219-0457" }
+  },
+  "communication": {
+    "title": "Preisanpassung",
+    "content": "Ab dem nächsten Abrechnungszeitraum richtet sich der Energiepreis nach den neuen Marktbedingungen."
+  },
+  "projects": {
+    "bathroom": { "name": "Badsanierung", "description": "Komplettsanierung des Hauptbads." },
+    "holiday": { "name": "Sommerurlaub", "description": "Eine Woche am Meer im August." }
+  },
+  "expenses": {
+    "weekly_groceries": "Wocheneinkauf",
+    "dinner_out": "Abendessen auswärts",
+    "fuel": "Tanken",
+    "streaming": "Streaming-Abo",
+    "school_supplies": "Schulsachen für Paul",
+    "plumber": "Klempner",
+    "supermarket": "Supermarkt",
+    "tiles": "Fliesen und Armaturen",
+    "labour_deposit": "Anzahlung Handwerker",
+    "hotel_deposit": "Hotelanzahlung",
+    "house_deposit": "Anzahlung Hauskauf"
+  },
+  "settlements": {
+    "groceries_share": "Anteil am Wocheneinkauf",
+    "deposit_instalment": "Rate der Anzahlung"
+  }
+}

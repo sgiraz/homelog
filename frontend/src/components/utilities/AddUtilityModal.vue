@@ -342,7 +342,7 @@
             <div class="text-xs text-ink-muted">{{ t('utilities.addUtilityModal.domiciledHint') }}</div>
           </div>
         </label>
-        <label v-if="form.type !== 'mutuo'" class="flex items-start gap-3 cursor-pointer">
+        <label v-if="form.type !== 'mortgage'" class="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
             v-model="form.is_installment_based"
@@ -468,8 +468,8 @@ const fixedTypes = computed(() => [
   { value: 'waste', label: typeLabel('waste'), metered: false },
   { value: 'internet', label: typeLabel('internet'), metered: false },
   { value: 'insurance', label: typeLabel('insurance'), metered: false },
-  { value: 'affitto', label: typeLabel('affitto'), metered: false },
-  { value: 'mutuo', label: typeLabel('mutuo'), metered: false },
+  { value: 'rent', label: typeLabel('rent'), metered: false },
+  { value: 'mortgage', label: typeLabel('mortgage'), metered: false },
 ])
 
 const isMetered = computed(() => {
@@ -522,7 +522,7 @@ function selectType(type) {
   applyType(type.value)
   // A mortgage isn't "one bill split into installments" (installmentsHint) —
   // it already generates one bill per billing period on its own.
-  if (type.value === 'mutuo') {
+  if (type.value === 'mortgage') {
     form.value.is_installment_based = false
   }
 }

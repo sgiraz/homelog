@@ -26,7 +26,7 @@ func TestBillFieldCatalogueCoversOnlyKnownTypes(t *testing.T) {
 			t.Errorf("%s: consumption is read from metered bills only", set.Type)
 		}
 	}
-	for _, noBills := range []string{"affitto", "mutuo"} {
+	for _, noBills := range []string{"rent", "mortgage"} {
 		if _, ok := BillFieldsFor(noBills); ok {
 			t.Errorf("%s has no bills, so no template fields", noBills)
 		}

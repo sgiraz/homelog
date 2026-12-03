@@ -222,7 +222,6 @@ func deleteAccount(tx *gorm.DB, userID uint) error {
 		func() error {
 			return all.Model(&models.BillTemplate{}).Where("user_id = ?", userID).Update("user_id", nil).Error
 		},
-		func() error { return all.Where("user_id = ?", userID).Delete(&models.ContractTemplate{}).Error },
 		func() error { return all.Where("user_id = ?", userID).Delete(&models.Notification{}).Error },
 		func() error { return all.Where("user_id = ?", userID).Delete(&models.HouseholdJoinRequest{}).Error },
 		func() error { return all.Where("user_id = ?", userID).Delete(&models.UserSettings{}).Error },

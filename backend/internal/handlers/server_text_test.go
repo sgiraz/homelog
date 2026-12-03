@@ -28,32 +28,20 @@ import (
 // word list, because the languages the app supports are the directories under
 // i18n/locales: a language added later is covered without editing this file.
 
-// scanDirs are the Go packages that answer requests or seed rows for them.
-var scanDirs = []string{
-	".",
-	filepath.Join("..", "middleware"),
-	filepath.Join("..", "database"),
-}
+// backendRoot is the Go module. Every package in it is scanned, so one added
+// later is covered without editing this file.
+var backendRoot = filepath.Join("..", "..")
 
 // dataFiles hold string literals that are data, not text the server composes:
 // the words printed on an Italian bill that the parser matches on, the seed
-// names written into categories.name, and the demo's authored sample content.
+// names written into categories.name, and the type codes older databases
+// stored.
 // Rule 1 exempts their strings — never their comments, and never rule 2.
+// Paths are relative to backendRoot.
 var dataFiles = map[string]bool{
-	"demo.go":        true, // authored sample household
-	"categories.go":  true, // CategorySpec.SeedName, written to categories.name
-	"pdf_default.go": true, // Italian bill vocabulary the extractor matches on
-}
-
-// codeValues are foreign words that are real values in the code, so a comment
-// naming one is accurate rather than untranslated. Each is a migration, not a
-// cleanup — see issue #59. Delete entries here as they are resolved.
-var codeValues = map[string]bool{
-	"affitto":  true, // models.Utility.Type, stored in the database
-	"mutuo":    true, // models.Utility.Type, stored in the database
-	"bilancio": true, // expenses tab id, also /expenses?tab=bilancio
-	"lista":    true, // expenses tab id
-	"debiti":   true, // expenses tab id
+	"internal/database/categories.go":    true, // CategorySpec.SeedName, written to categories.name
+	"internal/handlers/pdf_default.go":   true, // Italian bill vocabulary the extractor matches on
+	"internal/database/legacy_values.go": true, // type codes older databases stored, for cmd/upgrade
 }
 
 // technicalTerms look foreign only because a locale file happens to use them;
@@ -138,7 +126,7 @@ func foreignWords(t *testing.T) map[string]bool {
 		}
 		langs++
 		for w := range localeWords(t, e.Name()) {
-			if isEnglish(w, english) || technicalTerms[w] || codeValues[w] {
+			if isEnglish(w, english) || technicalTerms[w] {
 				continue
 			}
 			foreign[w] = true
@@ -191,15 +179,13 @@ func TestSourceTextIsEnglish(t *testing.T) {
 	fset, files := parseDirs(t)
 
 	for path, f := range files {
-		base := filepath.Base(path)
-
 		for _, group := range f.Comments {
 			for _, c := range group.List {
-				reportForeign(t, where(base, fset, c.Pos()), c.Text, foreign)
+				reportForeign(t, where(path, fset, c.Pos()), c.Text, foreign)
 			}
 		}
 
-		if dataFiles[base] {
+		if dataFiles[path] {
 			continue
 		}
 		ast.Inspect(f, func(n ast.Node) bool {
@@ -211,7 +197,7 @@ func TestSourceTextIsEnglish(t *testing.T) {
 			if err != nil {
 				return true
 			}
-			reportForeign(t, where(base, fset, lit.Pos()), val, foreign)
+			reportForeign(t, where(path, fset, lit.Pos()), val, foreign)
 			return true
 		})
 	}
@@ -229,7 +215,6 @@ func TestIdentifiersAreEnglish(t *testing.T) {
 	fset, files := parseDirs(t)
 
 	for path, f := range files {
-		base := filepath.Base(path)
 		seen := map[string]bool{}
 
 		var visit func(n ast.Node) bool
@@ -250,7 +235,7 @@ func TestIdentifiersAreEnglish(t *testing.T) {
 					continue
 				}
 				t.Errorf("%s: identifier %q contains the non-English word %q",
-					where(base, fset, id.Pos()), id.Name, lw)
+					where(path, fset, id.Pos()), id.Name, lw)
 			}
 			return true
 		}
@@ -258,8 +243,8 @@ func TestIdentifiersAreEnglish(t *testing.T) {
 	}
 }
 
-func where(base string, fset *token.FileSet, pos token.Pos) string {
-	return base + ":" + strconv.Itoa(fset.Position(pos).Line)
+func where(path string, fset *token.FileSet, pos token.Pos) string {
+	return path + ":" + strconv.Itoa(fset.Position(pos).Line)
 }
 
 var frontendComment = regexp.MustCompile(`(?s)<!--.*?-->|/\*.*?\*/`)
@@ -326,7 +311,7 @@ func TestNoHardcodedLanguageOrCurrencyDefault(t *testing.T) {
 				return true
 			}
 			t.Errorf("%s:%d: %s is assigned the literal %s — use models.DefaultLanguage / models.DefaultCurrency",
-				filepath.Base(path), fset.Position(lit.Pos()).Line, key.Name, lit.Value)
+				path, fset.Position(lit.Pos()).Line, key.Name, lit.Value)
 			return true
 		})
 	}
@@ -338,21 +323,32 @@ func parseDirs(t *testing.T) (*token.FileSet, map[string]*ast.File) {
 	t.Helper()
 	fset := token.NewFileSet()
 	files := map[string]*ast.File{}
-	for _, dir := range scanDirs {
-		paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	err := filepath.WalkDir(backendRoot, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
-			t.Fatalf("glob %s: %v", dir, err)
+			return err
 		}
-		for _, p := range paths {
-			if strings.HasSuffix(p, "_test.go") {
-				continue
+		if d.IsDir() {
+			if d.Name() == "testdata" || (p != backendRoot && strings.HasPrefix(d.Name(), ".")) {
+				return filepath.SkipDir
 			}
-			f, err := parser.ParseFile(fset, p, nil, parser.ParseComments)
-			if err != nil {
-				t.Fatalf("parse %s: %v", p, err)
-			}
-			files[p] = f
+			return nil
 		}
+		if filepath.Ext(p) != ".go" || strings.HasSuffix(p, "_test.go") {
+			return nil
+		}
+		f, err := parser.ParseFile(fset, p, nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(backendRoot, p)
+		if err != nil {
+			return err
+		}
+		files[filepath.ToSlash(rel)] = f
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("scan %s: %v", backendRoot, err)
 	}
 	if len(files) < 10 {
 		t.Fatalf("parsed only %d files — the scan is probably broken", len(files))

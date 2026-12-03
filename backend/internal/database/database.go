@@ -78,6 +78,9 @@ func PendingUpgrades(db *gorm.DB) []string {
 	if m.HasTable("household_members") && !m.HasColumn("household_members", "household_id") {
 		steps = append(steps, "homes are not grouped into households yet")
 	}
+	if hasLegacyUtilityTypes(db) {
+		steps = append(steps, "rent and mortgage services still use their old type codes")
+	}
 	return steps
 }
 
@@ -102,6 +105,8 @@ func autoMigrate(db *gorm.DB) error {
 	}
 
 	db.Exec(`DROP TABLE IF EXISTS applied_migrations`)
+	// Never written by any release: nothing read or created contract templates.
+	db.Exec(`DROP TABLE IF EXISTS contract_templates`)
 
 	// Global search: FTS5 virtual table + one-time backfill from existing rows.
 	// GORM hooks (see models) keep it in sync on subsequent writes.
@@ -141,7 +146,6 @@ func migrateModels(db *gorm.DB) error {
 		&models.Settlement{},
 		&models.SettlementAllocation{},
 		&models.BillTemplate{},
-		&models.ContractTemplate{},
 		&models.ExpenseTemplate{},
 		&models.HouseholdJoinRequest{},
 		&models.Notification{},

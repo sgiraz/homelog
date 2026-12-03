@@ -20,7 +20,8 @@ import (
 //	3 — add user_id column to scope property_id=0 rows to their creator
 //	4 — force DROP+recreate to fix installs where v3 ran before the migration fix
 //	5 — add household_id column: expenses belong to a household, not always a home
-const searchIndexVersion = 5
+//	6 — reindex services: rent and mortgage get English type codes
+const searchIndexVersion = 6
 
 // createSearchIndexTable issues the CREATE VIRTUAL TABLE statement. It is
 // called both on fresh installs (IF NOT EXISTS) and after a DROP during

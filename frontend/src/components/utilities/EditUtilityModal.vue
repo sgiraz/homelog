@@ -302,7 +302,7 @@
             <div class="text-xs text-ink-muted">{{ t('utilities.addUtilityModal.domiciledHint') }}</div>
           </div>
         </label>
-        <label v-if="form.type !== 'mutuo'" class="flex items-start gap-3 cursor-pointer">
+        <label v-if="form.type !== 'mortgage'" class="flex items-start gap-3 cursor-pointer">
           <input
             type="checkbox"
             v-model="form.is_installment_based"
@@ -429,8 +429,8 @@ const allTypes = computed(() => [
   { value: 'waste', label: typeLabel('waste'), icon: '♻️', metered: false },
   { value: 'internet', label: typeLabel('internet'), icon: '🌐', metered: false },
   { value: 'insurance', label: typeLabel('insurance'), icon: '🛡️', metered: false },
-  { value: 'affitto', label: typeLabel('affitto'), icon: '🏠', metered: false },
-  { value: 'mutuo', label: typeLabel('mutuo'), icon: '🏦', metered: false },
+  { value: 'rent', label: typeLabel('rent'), icon: '🏠', metered: false },
+  { value: 'mortgage', label: typeLabel('mortgage'), icon: '🏦', metered: false },
 ])
 
 const typeInfo = computed(() => {

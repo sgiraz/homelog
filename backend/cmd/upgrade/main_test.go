@@ -260,6 +260,63 @@ func TestUpgradeLeavesACurrentDatabaseAlone(t *testing.T) {
 	}
 }
 
+// Rent and mortgage get their current type codes everywhere a type is stored,
+// deleted services included, so that nothing is left behind for the server to
+// refuse.
+func TestUpgradeRenamesLegacyUtilityTypes(t *testing.T) {
+	db, err := database.Open(filepath.Join(t.TempDir(), "homelog.db"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	closeOnCleanup(t, db)
+	if err := database.AutoMigrate(db); err != nil {
+		t.Fatal(err)
+	}
+	user := models.User{Email: "owner@example.com", PasswordHash: "x", Name: "Owner"}
+	mustCreate(t, db, &user)
+	household := models.Household{Name: "Home"}
+	mustCreate(t, db, &household)
+	home := models.Property{HouseholdID: household.ID, UserID: user.ID, Name: "Home"}
+	mustCreate(t, db, &home)
+	rent := models.Utility{UserID: user.ID, PropertyID: home.ID, Type: "rent", Provider: "Landlord"}
+	loan := models.Utility{UserID: user.ID, PropertyID: home.ID, Type: "mortgage", Provider: "Bank"}
+	power := models.Utility{UserID: user.ID, PropertyID: home.ID, Type: "electricity", Provider: "Power Co"}
+	mustCreate(t, db, &rent, &loan, &power)
+	mustCreate(t, db, &models.BillTemplate{PropertyID: home.ID, Name: "Bank", Provider: "Bank", UtilityType: "mortgage"})
+	if err := db.Delete(&loan).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range database.UtilityTypeColumns {
+		for old, current := range database.LegacyUtilityTypes {
+			mustExec(t, db, "UPDATE "+tc[0]+" SET "+tc[1]+" = ? WHERE "+tc[1]+" = ?", old, current)
+		}
+	}
+	if steps := database.PendingUpgrades(db); len(steps) != 1 {
+		t.Fatalf("pending = %v, want the type codes step alone", steps)
+	}
+
+	if err := upgrade(db); err != nil {
+		t.Fatalf("upgrade: %v", err)
+	}
+	if steps := database.PendingUpgrades(db); len(steps) != 0 {
+		t.Fatalf("still pending after the upgrade: %v", steps)
+	}
+	for _, tc := range database.UtilityTypeColumns {
+		var types []string
+		db.Table(tc[0]).Order("id").Pluck(tc[1], &types)
+		for _, typ := range types {
+			if _, known := models.MeteredByType[typ]; !known {
+				t.Errorf("%s.%s still holds %q", tc[0], tc[1], typ)
+			}
+		}
+	}
+	var powerType string
+	db.Table("utilities").Where("id = ?", power.ID).Pluck("type", &powerType)
+	if powerType != "electricity" {
+		t.Errorf("electricity became %q", powerType)
+	}
+}
+
 // Every home becomes a household of its own: members, settlements, split
 // settings and join requests follow it, balances stay as they were, and only
 // Home expenses keep their home.

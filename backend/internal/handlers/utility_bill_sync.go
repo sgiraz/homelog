@@ -143,7 +143,7 @@ func (h *UtilityHandler) autoCreateExpenseFromInstallment(userID uint, inst *mod
 	// "utility". A database that has not got the rent row yet falls back to
 	// utilities rather than leaving the expense without a subcategory.
 	var utilitiesSubcat models.Subcategory
-	if utility.Type == "affitto" || utility.Type == "mutuo" {
+	if utility.Type == "rent" || utility.Type == "mortgage" {
 		_ = h.db.Where("category_id = ? AND slug = ?", homeCategory.ID, database.SlugHomeRentMortgage).First(&utilitiesSubcat)
 	}
 	if utilitiesSubcat.ID == 0 {

@@ -59,12 +59,16 @@ schema migrates on startup and does not migrate back, so going from `rc` to
 `latest` afterwards may not start. **Back up `./data` before you switch**, and
 stay on `latest` unless you intend to help test.
 
-## Upgrading from 2026.09.11 or earlier
+<!-- 2026.10.21 and 2026.10.24 link this old anchor from their startup log -->
+<a id="upgrading-from-2026-09-11-or-earlier"></a>
 
-Releases after 2026.09.11 changed how bill templates and bill readings are
-stored, and a database from 2026.09.11 or earlier has to be converted once
-before the new version can start on it. If you skip it, HomeLog refuses to start
-and its log points here.
+## Upgrading an older database
+
+Some releases change how data is stored, and a database from an earlier release
+has to be converted once before the new version can start on it: releases after
+2026.09.11 changed bill templates and bill readings, releases after 2026.10.24
+separate households from homes. If you skip it, HomeLog refuses to start and its
+log points here.
 
 ```bash
 docker compose stop homelog
@@ -82,6 +86,7 @@ homes: an account belongs to one household, which owns one or more homes.
 Homes lived in by exactly the same people with an account become one
 household: members are matched by account, and members without an account by
 name, and the balance between two people becomes the sum of their balances.
+Rent and mortgage services get their new internal type codes.
 Then the new version starts and migrates the rest. Running it twice is
 harmless: the second run finds nothing to do.
 

@@ -1,0 +1,41 @@
+{
+  "currency": "EUR",
+  "account_name": "Mario Rossi",
+  "address": "Via Roma 12",
+  "members": {
+    "account": "Mario",
+    "partner": "Anna",
+    "child": "Luca"
+  },
+  "utilities": {
+    "electricity": { "provider": "Luce Viva Energia", "customer_code": "1234567890", "service_code": "IT001E12345678" },
+    "gas": { "provider": "Fiamma Blu Gas", "customer_code": "123456789", "service_code": "00123456789012" },
+    "water": { "provider": "Acquedotto Comunale", "customer_code": "A-998877", "service_code": "M-40217" },
+    "internet": { "provider": "FibraNet", "customer_code": "FN-456123", "service_code": "FN-2219-0457" }
+  },
+  "communication": {
+    "title": "Aggiornamento prezzi",
+    "content": "Dal prossimo periodo di fatturazione il prezzo dell'energia segue le nuove condizioni di mercato."
+  },
+  "projects": {
+    "bathroom": { "name": "Ristrutturazione bagno", "description": "Rifacimento completo del bagno principale." },
+    "holiday": { "name": "Vacanze estive", "description": "Una settimana al mare ad agosto." }
+  },
+  "expenses": {
+    "weekly_groceries": "Spesa settimanale",
+    "dinner_out": "Cena fuori",
+    "fuel": "Carburante",
+    "streaming": "Abbonamento streaming",
+    "school_supplies": "Materiale scolastico per Luca",
+    "plumber": "Idraulico",
+    "supermarket": "Supermercato",
+    "tiles": "Piastrelle e sanitari",
+    "labour_deposit": "Acconto manodopera",
+    "hotel_deposit": "Acconto hotel",
+    "house_deposit": "Caparra acquisto casa"
+  },
+  "settlements": {
+    "groceries_share": "Quota della spesa settimanale",
+    "deposit_instalment": "Rata della caparra"
+  }
+}
