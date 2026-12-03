@@ -752,7 +752,7 @@ watch(
 watch(
   () => route.query.tab,
   (next) => {
-    if (validTabs.includes(next)) activeTab.value = next
+    activeTab.value = validTabs.includes(next) ? next : 'list'
   },
 )
 

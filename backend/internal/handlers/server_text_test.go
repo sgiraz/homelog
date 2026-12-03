@@ -34,14 +34,15 @@ var backendRoot = filepath.Join("..", "..")
 
 // dataFiles hold string literals that are data, not text the server composes:
 // the words printed on an Italian bill that the parser matches on, the seed
-// names written into categories.name, and the type codes older databases
-// stored.
+// names written into categories.name, the type codes older databases stored,
+// and the words users search services by.
 // Rule 1 exempts their strings — never their comments, and never rule 2.
 // Paths are relative to backendRoot.
 var dataFiles = map[string]bool{
-	"internal/database/categories.go":    true, // CategorySpec.SeedName, written to categories.name
-	"internal/handlers/pdf_default.go":   true, // Italian bill vocabulary the extractor matches on
-	"internal/database/legacy_values.go": true, // type codes older databases stored, for cmd/upgrade
+	"internal/database/categories.go":        true, // CategorySpec.SeedName, written to categories.name
+	"internal/handlers/pdf_default.go":       true, // Italian bill vocabulary the extractor matches on
+	"internal/database/legacy_values.go":     true, // type codes older databases stored, for cmd/upgrade
+	"internal/models/models_search_hooks.go": true, // Italian words users search services by
 }
 
 // technicalTerms look foreign only because a locale file happens to use them;
