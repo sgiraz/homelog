@@ -224,8 +224,8 @@
       "electricity": "POD",
       "gas": "PDR",
       "internet": "Leitungsnummer",
-      "affitto": "Vertragsreferenz",
-      "mutuo": "Darlehensnummer",
+      "rent": "Vertragsreferenz",
+      "mortgage": "Darlehensnummer",
       "default": "Dienstcode"
     },
     "customerCodeLabel": "Kundennummer",
@@ -291,8 +291,8 @@
     "waste": "Abfall",
     "internet": "Internet",
     "insurance": "Versicherung",
-    "affitto": "Miete",
-    "mutuo": "Darlehen"
+    "rent": "Miete",
+    "mortgage": "Darlehen"
   },
   "addBillModal": {
     "editBillTitle": "Rechnung bearbeiten",
@@ -636,8 +636,8 @@
       "electricity": "POD",
       "gas": "PDR",
       "internet": "Leitungsnummer",
-      "affitto": "Vertragsreferenz",
-      "mutuo": "Darlehensnummer",
+      "rent": "Vertragsreferenz",
+      "mortgage": "Darlehensnummer",
       "default": "Code"
     },
     "deleteConfirm": {

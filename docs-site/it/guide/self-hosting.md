@@ -60,11 +60,13 @@ migrato all'avvio e non torna indietro, quindi passare poi da `rc` a `latest`
 potrebbe non avviarsi. **Fai un backup di `./data` prima di cambiare** e resta
 su `latest` se non intendi contribuire ai test.
 
-## Aggiornare dalla 2026.09.11 o precedenti
+## Aggiornare un database più vecchio
 
-Le versioni successive alla 2026.09.11 cambiano il modo in cui sono salvati i
-template delle bollette e le loro letture. Un database della 2026.09.11 o
-precedente va convertito una volta, prima che la nuova versione possa avviarsi.
+Alcune versioni cambiano il modo in cui sono salvati i dati, e un database di
+una versione precedente va convertito una volta, prima che la nuova versione
+possa avviarsi: le versioni successive alla 2026.09.11 cambiano i template delle
+bollette e le loro letture, quelle successive alla 2026.10.24 separano i nuclei
+familiari dalle case.
 Se salti questo passo, HomeLog non si avvia e il suo log rimanda qui.
 
 ```bash
@@ -82,7 +84,8 @@ il vecchio template predefinito per servizio. Separa anche i nuclei familiari
 dalle case: un account fa parte di un solo nucleo, che possiede una o più case.
 Le case abitate esattamente dalle stesse persone con un account diventano un
 solo nucleo: i membri si abbinano per account, quelli senza account per nome,
-e il saldo tra due persone diventa la somma dei loro saldi. Poi la nuova
+e il saldo tra due persone diventa la somma dei loro saldi. I servizi di
+affitto e mutuo ricevono i nuovi codici di tipo interni. Poi la nuova
 versione si avvia e migra il resto. Lanciarlo due volte non fa danni: la
 seconda volta non trova niente da fare.
 

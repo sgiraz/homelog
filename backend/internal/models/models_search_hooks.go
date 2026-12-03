@@ -101,8 +101,8 @@ var utilityTypeSynonyms = map[string]string{
 	"waste":       "rifiuti tari spazzatura",
 	"internet":    "internet adsl fibra telefono",
 	"insurance":   "assicurazione polizza",
-	"affitto":     "affitto",
-	"mutuo":       "mutuo",
+	"rent":        "affitto",
+	"mortgage":    "mutuo",
 }
 
 func (u *Utility) AfterSave(tx *gorm.DB) error {

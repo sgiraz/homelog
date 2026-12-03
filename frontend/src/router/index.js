@@ -23,7 +23,7 @@ const router = createRouter({
     },
     {
       path: '/balance',
-      redirect: '/expenses?tab=bilancio'
+      redirect: '/expenses?tab=balance'
     },
     {
       path: '/utilities',

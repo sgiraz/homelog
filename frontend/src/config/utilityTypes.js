@@ -46,12 +46,12 @@ export const UTILITY_TYPES = {
     tile: 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-200 dark:border-emerald-800',
     iconColor: 'text-emerald-500'
   },
-  affitto: {
+  rent: {
     icon: '🏠',
     tile: 'bg-purple-50 dark:bg-purple-900/20 border-purple-200 dark:border-purple-800',
     iconColor: 'text-purple-500'
   },
-  mutuo: {
+  mortgage: {
     icon: '🏦',
     tile: 'bg-sky-50 dark:bg-sky-900/20 border-sky-200 dark:border-sky-800',
     iconColor: 'text-sky-500'

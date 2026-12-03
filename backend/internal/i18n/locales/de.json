@@ -19,12 +19,12 @@
   "notification.join_request.body": "{name} hat angefragt, dem Haushalt {household} beizutreten.",
   "notification.join_request.title": "{name} möchte {household} beitreten",
   "property.default_name": "Hauptwohnsitz",
-  "utility.type.affitto": "Miete",
   "utility.type.electricity": "Strom",
   "utility.type.gas": "Gas",
   "utility.type.insurance": "Versicherung",
   "utility.type.internet": "Internet",
-  "utility.type.mutuo": "Darlehen",
+  "utility.type.mortgage": "Darlehen",
+  "utility.type.rent": "Miete",
   "utility.type.waste": "Müll",
   "utility.type.water": "Wasser"
 }

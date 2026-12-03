@@ -19,12 +19,12 @@
   "notification.join_request.body": "{name} ha chiesto di unirsi al nucleo familiare {household}.",
   "notification.join_request.title": "{name} vuole unirsi a {household}",
   "property.default_name": "Casa principale",
-  "utility.type.affitto": "Affitto",
   "utility.type.electricity": "Luce",
   "utility.type.gas": "Gas",
   "utility.type.insurance": "Assicurazione",
   "utility.type.internet": "Internet",
-  "utility.type.mutuo": "Mutuo",
+  "utility.type.mortgage": "Mutuo",
+  "utility.type.rent": "Affitto",
   "utility.type.waste": "Rifiuti",
   "utility.type.water": "Acqua"
 }

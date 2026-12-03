@@ -26,7 +26,6 @@ func TestDeleteAccount_CoversSchema(t *testing.T) {
 	handled := map[string]string{
 		"bill_templates.user_id":          "kept, without an author",
 		"categories.user_id":              "deleted, or kept without an owner while the ledger uses it",
-		"contract_templates.user_id":      "deleted",
 		"expense_templates.user_id":       "deleted",
 		"projects.user_id":                "handed to another project member, or deleted",
 		"properties.user_id":              "handed to the successor, or deleted with the home",
@@ -187,7 +186,6 @@ func TestDeleteAccount_SharedHomeKeepsTheLedger(t *testing.T) {
 	db.Delete(&trashed)
 	mustCreate(t, db,
 		&models.ExpenseTemplate{UserID: f.bob.ID, Name: "Coffee", CategoryID: usedCat.ID, ProjectID: &private.ID},
-		&models.ContractTemplate{UserID: f.bob.ID, Name: "Gas", Provider: "Eni", UtilityType: "gas"},
 		&models.Notification{UserID: f.bob.ID, Type: "expense_shared", Title: "New expense"},
 		&models.UserSettings{UserID: f.bob.ID},
 		&models.UserSettings{UserID: f.alice.ID, DefaultSplitWithMemberIDs: "[" + itoa(f.mBob.ID) + "," + itoa(f.mCarol.ID) + "]"},
@@ -250,7 +248,7 @@ func TestDeleteAccount_SharedHomeKeepsTheLedger(t *testing.T) {
 			t.Errorf("%s survived the account", name)
 		}
 	}
-	for _, table := range []string{"expense_templates", "contract_templates", "notifications", "user_settings", "property_join_requests"} {
+	for _, table := range []string{"expense_templates", "notifications", "user_settings", "household_join_requests"} {
 		db.Table(table).Where("user_id = ?", f.bob.ID).Count(&n)
 		if n != 0 {
 			t.Errorf("%s: %d rows of bob's left", table, n)

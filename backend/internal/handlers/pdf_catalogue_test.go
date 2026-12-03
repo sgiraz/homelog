@@ -91,7 +91,7 @@ func TestBillTemplateRulesMustBeInTheCatalogue(t *testing.T) {
 	for _, tc := range []struct{ utilityType, field, code string }{
 		{"internet", "provider_reading", "template_field_not_supported"},
 		{"water", "provider_reading_f1", "template_field_not_supported"},
-		{"affitto", "amount_total", "invalid_request"},
+		{"rent", "amount_total", "invalid_request"},
 	} {
 		rec := create(tc.utilityType, tc.field)
 		var body struct {

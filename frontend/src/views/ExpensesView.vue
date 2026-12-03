@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="flex items-center justify-between">
       <h1 class="text-2xl sm:text-3xl font-bold text-ink">{{ t('expenses.title') }}</h1>
-      <Button v-if="activeTab === 'lista'" @click="showAddExpense = true">
+      <Button v-if="activeTab === 'list'" @click="showAddExpense = true">
         <svg class="w-5 h-5 sm:mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
         </svg>
@@ -30,13 +30,13 @@
     </div>
 
     <!-- Balance tab -->
-    <BalanceSection v-if="activeTab === 'bilancio'" />
+    <BalanceSection v-if="activeTab === 'balance'" />
 
     <!-- Long-term debts tab -->
-    <DebtsSection v-if="activeTab === 'debiti'" />
+    <DebtsSection v-if="activeTab === 'debts'" />
 
     <!-- Tab: Lista -->
-    <template v-if="activeTab === 'lista'">
+    <template v-if="activeTab === 'list'">
 
     <!-- Filtri -->
     <Card class="p-4">
@@ -435,13 +435,13 @@ const { isHighlighted, registerRow } = useHighlight({
 })
 
 const expenseTabs = computed(() => [
-  { id: 'lista',    label: t('expenses.tabs.list'),    icon: '📋' },
-  { id: 'bilancio', label: t('expenses.tabs.balance'), icon: '⚖️' },
-  { id: 'debiti',   label: t('expenses.tabs.debts'),   icon: '🏦' },
+  { id: 'list',    label: t('expenses.tabs.list'),    icon: '📋' },
+  { id: 'balance', label: t('expenses.tabs.balance'), icon: '⚖️' },
+  { id: 'debts',   label: t('expenses.tabs.debts'),   icon: '🏦' },
 ])
 
-const validTabs = ['lista', 'bilancio', 'debiti']
-const activeTab = ref(validTabs.includes(route.query.tab) ? route.query.tab : 'lista')
+const validTabs = ['list', 'balance', 'debts']
+const activeTab = ref(validTabs.includes(route.query.tab) ? route.query.tab : 'list')
 const showAddExpense = ref(false)
 const showEditExpense = ref(false)
 const editingExpense = ref(null)
@@ -576,7 +576,7 @@ function applyRouteFilters() {
     to: q.to || '',
     unsettledOnly: false
   }
-  activeTab.value = 'lista'
+  activeTab.value = 'list'
   const rest = { ...q }
   ROUTE_FILTER_KEYS.forEach((k) => delete rest[k])
   router.replace({ query: rest })
@@ -748,11 +748,11 @@ watch(
 )
 
 // This view is kept alive, so a query-only navigation (e.g. /balance →
-// /expenses?tab=bilancio) never re-runs setup: the tab must follow the query.
+// /expenses?tab=balance) never re-runs setup: the tab must follow the query.
 watch(
   () => route.query.tab,
   (next) => {
-    if (validTabs.includes(next)) activeTab.value = next
+    activeTab.value = validTabs.includes(next) ? next : 'list'
   },
 )
 

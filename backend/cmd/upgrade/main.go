@@ -52,8 +52,9 @@ func upgrade(db *gorm.DB) error {
 			{"bill templates moved to their property", moveBillTemplatesToProperty},
 			{"bill estimates moved to the closing reading", moveEstimatesToClosingReading},
 			{"per-service default template removed", dropServiceDefaultTemplate},
-			// Last: the steps above still read household_members.property_id.
+			// The steps above still read household_members.property_id.
 			{"homes grouped into households", groupHomesIntoHouseholds},
+			{"rent and mortgage given their current type codes", renameUtilityTypes},
 		} {
 			if err := step.run(conn); err != nil {
 				return fmt.Errorf("%s: %w", step.name, err)
@@ -303,5 +304,23 @@ func groupHomesIntoHouseholds(db *gorm.DB) error {
 			return err
 		}
 		return mergeHouseholds(tx)
+	})
+}
+
+// renameUtilityTypes rewrites the service type codes older databases stored,
+// in services and in templates, deleted rows included.
+func renameUtilityTypes(db *gorm.DB) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		for _, tc := range database.UtilityTypeColumns {
+			if !tx.Migrator().HasTable(tc[0]) {
+				continue
+			}
+			for old, current := range database.LegacyUtilityTypes {
+				if err := tx.Table(tc[0]).Where(tc[1]+" = ?", old).Update(tc[1], current).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	})
 }

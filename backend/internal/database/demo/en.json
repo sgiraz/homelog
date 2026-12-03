@@ -1,0 +1,41 @@
+{
+  "currency": "EUR",
+  "account_name": "James Carter",
+  "address": "12 Elm Street",
+  "members": {
+    "account": "James",
+    "partner": "Emma",
+    "child": "Leo"
+  },
+  "utilities": {
+    "electricity": { "provider": "Volta Energy", "customer_code": "VE-204518", "service_code": "1200023305967" },
+    "gas": { "provider": "Blue Flame Gas", "customer_code": "BF-123456", "service_code": "7308541206" },
+    "water": { "provider": "City Water", "customer_code": "W-998877", "service_code": "WM-40217" },
+    "internet": { "provider": "Fibernet", "customer_code": "FW-456123", "service_code": "FN-2219-0457" }
+  },
+  "communication": {
+    "title": "Updated pricing",
+    "content": "From the next billing period the energy price follows the new market conditions."
+  },
+  "projects": {
+    "bathroom": { "name": "Bathroom Renovation", "description": "Full renovation of the main bathroom." },
+    "holiday": { "name": "Summer Holiday", "description": "A week at the seaside in August." }
+  },
+  "expenses": {
+    "weekly_groceries": "Weekly groceries",
+    "dinner_out": "Dinner out",
+    "fuel": "Fuel",
+    "streaming": "Streaming subscription",
+    "school_supplies": "School supplies for Leo",
+    "plumber": "Plumber",
+    "supermarket": "Supermarket",
+    "tiles": "Tiles and fixtures",
+    "labour_deposit": "Labour deposit",
+    "hotel_deposit": "Hotel deposit",
+    "house_deposit": "House purchase deposit"
+  },
+  "settlements": {
+    "groceries_share": "Share of the weekly groceries",
+    "deposit_instalment": "Deposit instalment"
+  }
+}

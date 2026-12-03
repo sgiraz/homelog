@@ -281,7 +281,7 @@ func TestCostAnalysis_NotMeteredCostsPerDay(t *testing.T) {
 		{ID: 2, PeriodStart: day(2026, 1, 15), PeriodEnd: day(2026, 2, 15), AmountTotal: 15, ProviderReading: fp(0)},
 		{ID: 3, PeriodStart: day(2026, 3, 1), PeriodEnd: day(2026, 3, 31), AmountTotal: 31, ProviderReading: fp(5), ReadingType: "estimated"},
 	}
-	rent := models.Utility{Type: "affitto"}
+	rent := models.Utility{Type: "rent"}
 
 	got := computeCostAnalysis(rent, bills, nil, nil)
 

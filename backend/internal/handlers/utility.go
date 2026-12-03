@@ -112,7 +112,7 @@ func (h *UtilityHandler) Create(c *gin.Context) {
 
 	var input struct {
 		PropertyID          uint       `json:"property_id" binding:"required"`
-		Type                string     `json:"type" binding:"required,oneof=electricity gas water waste internet insurance affitto mutuo"`
+		Type                string     `json:"type" binding:"required,oneof=electricity gas water waste internet insurance rent mortgage"`
 		Provider            string     `json:"provider" binding:"required"`
 		CustomerCode        string     `json:"customer_code"`
 		ServiceCode         string     `json:"service_code"`

@@ -68,8 +68,8 @@
       "electricity": "POD",
       "gas": "PDR",
       "internet": "Numero linea",
-      "affitto": "Rif. Contratto",
-      "mutuo": "N. Mutuo",
+      "rent": "Rif. Contratto",
+      "mortgage": "N. Mutuo",
       "default": "Codice"
     },
     "deleteConfirm": {
@@ -156,8 +156,8 @@
       "electricity": "POD",
       "gas": "PDR",
       "internet": "Numero linea",
-      "affitto": "Riferimento contratto",
-      "mutuo": "Numero mutuo",
+      "rent": "Riferimento contratto",
+      "mortgage": "Numero mutuo",
       "default": "Codice Servizio"
     },
     "customerCodeLabel": "Codice Cliente",
@@ -223,8 +223,8 @@
     "waste": "Rifiuti",
     "internet": "Internet",
     "insurance": "Assicurazione",
-    "affitto": "Affitto",
-    "mutuo": "Mutuo"
+    "rent": "Affitto",
+    "mortgage": "Mutuo"
   },
   "pdfTextract": {
     "prevPage": "Pagina precedente",

@@ -151,7 +151,7 @@ type Expense struct {
 
 	// IsLongTermDebt takes this expense's shares out of the running household
 	// balance and turns them into standalone debts repaid on their own schedule
-	// (see the Debiti tab). Without it a single outsized expense — a mortgage
+	// (see the Debts tab). Without it a single outsized expense — a mortgage
 	// down payment, say — nets against every ordinary expense, so the debtor
 	// never gets reimbursed for the groceries they front: their share is
 	// silently swallowed by the big debt instead.
@@ -215,8 +215,8 @@ var MeteredByType = map[string]bool{
 	"waste":       false, // TARI is billed on surface area, not on consumption
 	"internet":    false,
 	"insurance":   false,
-	"affitto":     false,
-	"mutuo":       false, // a bank loan: instalments on an amortisation plan
+	"rent":        false,
+	"mortgage":    false, // a bank loan: instalments on an amortisation plan
 }
 
 // FixedCostTypes lists the types that can never be metered, sorted so tests
@@ -294,7 +294,7 @@ type Utility struct {
 
 	UserID       uint       `gorm:"not null;index" json:"user_id"`
 	PropertyID   uint       `gorm:"not null;index" json:"property_id"`
-	Type         string     `gorm:"not null" json:"type"` // electricity, gas, water, waste, internet, insurance, affitto, mutuo
+	Type         string     `gorm:"not null" json:"type"` // electricity, gas, water, waste, internet, insurance, rent, mortgage
 	Provider     string     `gorm:"not null" json:"provider"`
 	CustomerCode string     `json:"customer_code"`
 	ServiceCode  string     `json:"service_code"` // POD, PDR, contract number, etc.
@@ -383,7 +383,7 @@ type PriceChange struct {
 	EffectiveDate        time.Time  `gorm:"not null;index" json:"effective_date"`
 	OldAmount            float64    `gorm:"not null" json:"old_amount"`
 	NewAmount            float64    `gorm:"not null" json:"new_amount"`
-	Reason               string     `json:"reason,omitempty"`                      // e.g. "Modifica condizioni contrattuali"
+	Reason               string     `json:"reason,omitempty"`                      // e.g. "Change to contract terms"
 	CancellationDeadline *time.Time `json:"cancellation_deadline,omitempty"`       // Deadline to cancel without penalty
 	SourceBillID         *uint      `gorm:"index" json:"source_bill_id,omitempty"` // Bill that announced this change
 
@@ -402,7 +402,7 @@ type ServiceCommunication struct {
 	Type           string     `gorm:"not null" json:"type"`           // price_change, contract_modification, info, privacy
 	Title          string     `gorm:"not null" json:"title"`
 	Content        string     `gorm:"type:text" json:"content"`
-	ActionDeadline *time.Time `json:"action_deadline,omitempty"` // e.g. "entro il 31 luglio 2025"
+	ActionDeadline *time.Time `json:"action_deadline,omitempty"` // e.g. "by 31 July 2025"
 	IsImportant    bool       `gorm:"not null;default:false" json:"is_important"`
 	IsRead         bool       `gorm:"not null;default:false" json:"is_read"`
 
@@ -450,7 +450,7 @@ type MeterReading struct {
 	Value *float64 `json:"value,omitempty"` // Single reading (m3 for water, Sm3 for gas)
 
 	// Source of reading
-	Source   string `gorm:"default:'manual'" json:"source"` // manual, submitted (inviata al fornitore)
+	Source   string `gorm:"default:'manual'" json:"source"` // manual, submitted (sent to the provider)
 	PhotoURL string `json:"photo_url,omitempty"`
 	Notes    string `json:"notes,omitempty"`
 }
@@ -497,7 +497,7 @@ type Bill struct {
 	ConsumptionF2    *float64 `json:"consumption_f2,omitempty"`
 	ConsumptionF3    *float64 `json:"consumption_f3,omitempty"`
 
-	// Gas conversion coefficient (Coefficiente di conversione C)
+	// Gas conversion coefficient (the C factor)
 	// True billed consumption = Smc × ConversionCoefficient
 	ConversionCoefficient *float64 `json:"conversion_coefficient,omitempty"`
 
@@ -517,7 +517,7 @@ type Bill struct {
 	// Payment
 	// For non-installment bills IsPaid is the authoritative flag.
 	// For installment bills IsPaid reflects "all installments paid" and is kept in sync
-	// by the installment handlers; clients should still check Installments for per-rata state.
+	// by the installment handlers; clients should still check Installments for per-installment state.
 	IsPaid bool `gorm:"not null;default:false" json:"is_paid"`
 	// PaidDate is date-only on input (see parseOptionalDate); on output it is a
 	// normal RFC3339 time.Time.
@@ -539,7 +539,7 @@ type Bill struct {
 	IsLocked bool `gorm:"-" json:"is_locked"`
 }
 
-// BillInstallment represents a single payment installment (rata) of a Bill.
+// BillInstallment represents a single payment installment of a Bill.
 // Non-installment bills have exactly one installment created at insert time,
 // so the payment flow is uniform for both cases.
 type BillInstallment struct {
@@ -834,22 +834,4 @@ type ExpenseTemplate struct {
 	Subcategory *Subcategory `json:"subcategory,omitempty"`
 	Project     *Project     `gorm:"constraint:OnDelete:SET NULL" json:"project,omitempty"`
 	User        *User        `gorm:"foreignKey:UserID" json:"-"`
-}
-
-// ContractTemplate represents extraction rules for utility contracts
-type ContractTemplate struct {
-	ID        uint           `gorm:"primarykey" json:"id"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
-	DeletedAt gorm.DeletedAt `gorm:"index" json:"-"`
-
-	UserID          uint   `gorm:"not null;index" json:"user_id"`
-	Name            string `gorm:"not null" json:"name"`
-	Provider        string `gorm:"not null;index" json:"provider"`
-	UtilityType     string `gorm:"not null" json:"utility_type"`
-	IsDefault       bool   `gorm:"not null;default:false" json:"is_default"`
-	ExtractionRules string `gorm:"type:text" json:"extraction_rules"` // JSON with patterns for provider, POD/PDR, customer_code, address
-
-	// Relations
-	User User `json:"user,omitempty"`
 }
