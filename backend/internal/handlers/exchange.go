@@ -40,7 +40,8 @@ var (
 	rateCacheTTL = 24 * time.Hour
 )
 
-// frankfurterResponse is the response from api.frankfurter.app
+// frankfurterResponse is the response from api.frankfurter.app and the
+// same-shape fallback in exchangeRateURLs
 type frankfurterResponse struct {
 	Amount float64            `json:"amount"`
 	Base   string             `json:"base"`
@@ -85,24 +86,9 @@ func (h *ExchangeHandler) GetRate(c *gin.Context) {
 		}
 	}
 
-	// Fetch from frankfurter.app
-	url := fmt.Sprintf("https://api.frankfurter.app/latest?from=%s&to=%s&amount=1", from, to)
-	client := &http.Client{Timeout: 5 * time.Second}
-	resp, err := client.Get(url)
-	if err != nil {
-		apierr.Fail(c, http.StatusServiceUnavailable, "exchange_rate_unavailable", "The exchange rate is unavailable. Enter it manually.")
-		return
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		apierr.Fail(c, http.StatusServiceUnavailable, "exchange_rate_unavailable", "The exchange rate is unavailable. Enter it manually.")
-		return
-	}
-
-	var fResp frankfurterResponse
-	if err := json.NewDecoder(resp.Body).Decode(&fResp); err != nil {
-		apierr.Fail(c, http.StatusServiceUnavailable, "exchange_service_error", "The exchange-rate service returned an unusable response.")
+	fResp, failure := fetchRates(&http.Client{Timeout: 5 * time.Second}, from, to)
+	if failure != nil {
+		apierr.Fail(c, http.StatusServiceUnavailable, failure.code, failure.message)
 		return
 	}
 
@@ -121,4 +107,43 @@ func (h *ExchangeHandler) GetRate(c *gin.Context) {
 	c.JSON(http.StatusOK, ExchangeRateResponse{
 		From: from, To: to, Rate: rate, Amount: amount, Result: result,
 	})
+}
+
+// exchangeRateURLs are tried in order. The second answers in the same shape
+// from the same ECB table and is only asked when the first fails.
+var exchangeRateURLs = []string{
+	"https://api.frankfurter.app/latest",
+	"https://allratestoday.com/api/compat/frankfurter/latest",
+}
+
+type rateFetchError struct {
+	code, message string
+}
+
+// fetchRates returns the first usable answer from exchangeRateURLs, or the
+// error of the last source tried.
+func fetchRates(client *http.Client, from, to string) (*frankfurterResponse, *rateFetchError) {
+	failure := &rateFetchError{"exchange_rate_unavailable", "The exchange rate is unavailable. Enter it manually."}
+	for _, base := range exchangeRateURLs {
+		resp, err := client.Get(fmt.Sprintf("%s?from=%s&to=%s&amount=1", base, from, to))
+		if err != nil {
+			failure = &rateFetchError{"exchange_rate_unavailable", "The exchange rate is unavailable. Enter it manually."}
+			continue
+		}
+		var fResp frankfurterResponse
+		ok := resp.StatusCode == http.StatusOK
+		if ok {
+			err = json.NewDecoder(resp.Body).Decode(&fResp)
+		}
+		resp.Body.Close()
+		switch {
+		case !ok:
+			failure = &rateFetchError{"exchange_rate_unavailable", "The exchange rate is unavailable. Enter it manually."}
+		case err != nil:
+			failure = &rateFetchError{"exchange_service_error", "The exchange-rate service returned an unusable response."}
+		default:
+			return &fResp, nil
+		}
+	}
+	return nil, failure
 }
