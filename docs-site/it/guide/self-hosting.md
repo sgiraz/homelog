@@ -105,6 +105,7 @@ Se la tua istanza è più vecchia della 2026.09.11, aggiorna prima alla 2026.09.
 | `JWT_SECRET` | _(obbligatoria)_ | Segreto usato per firmare i token di autenticazione. |
 | `DB_PATH` | `./data/homelog.db` | Posizione del database SQLite. |
 | `UPLOAD_QUOTA_MB` | `500` | Dimensione massima dei PDF delle bollette conservati per casa, in MB. `0` toglie il limite. |
+| `EXCHANGE_RATE_URLS` | solo Frankfurter | Fonti dei tassi di cambio separate da virgola, provate in ordine, ognuna con risposta JSON nel formato di Frankfurter. Ogni host aggiunto riceve la coppia di valute e l'indirizzo IP del server. |
 | `PORT` | `8080` | Porta su cui il server è in ascolto. |
 | `GIN_MODE` | `debug` | Imposta `release` in produzione. |
 | `TZ` | _(di sistema)_ | Fuso orario del container, ad es. `Europe/Rome`. |
