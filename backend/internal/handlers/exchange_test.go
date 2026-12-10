@@ -1,36 +1,49 @@
 package handlers
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 )
 
-func TestFetchRatesFallsBackToSecondSource(t *testing.T) {
-	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadGateway)
-	}))
-	defer down.Close()
-	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+func TestExchangeRateURLs(t *testing.T) {
+	frankfurterOnly := []string{defaultExchangeRateURL}
+	for env, want := range map[string][]string{
+		"":    frankfurterOnly,
+		" , ": frankfurterOnly,
+		"https://a.example/latest, https://b.example/latest": {"https://a.example/latest", "https://b.example/latest"},
+	} {
+		t.Setenv("EXCHANGE_RATE_URLS", env)
+		if got := exchangeRateURLs(); !reflect.DeepEqual(got, want) {
+			t.Errorf("EXCHANGE_RATE_URLS=%q: got %v, want %v", env, got, want)
+		}
+	}
+}
+
+func TestFetchRatesTriesSourcesInOrder(t *testing.T) {
+	serve := func(h http.HandlerFunc) string {
+		s := httptest.NewServer(h)
+		t.Cleanup(s.Close)
+		return s.URL
+	}
+	down := serve(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) })
+	garbage := serve(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "<html>") })
+	up := serve(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `{"amount":1,"base":%q,"rates":{%q:0.0058}}`, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
-	}))
-	defer up.Close()
+	})
 
-	saved := exchangeRateURLs
-	t.Cleanup(func() { exchangeRateURLs = saved })
-
-	exchangeRateURLs = []string{down.URL, up.URL}
-	got, failure := fetchRates(http.DefaultClient, "JPY", "EUR")
-	if failure != nil {
-		t.Fatalf("unexpected failure: %+v", failure)
-	}
-	if got.Rates["EUR"] != 0.0058 {
-		t.Fatalf("rate = %v, want 0.0058", got.Rates["EUR"])
+	got, err := fetchRates(http.DefaultClient, []string{down, garbage, up}, "JPY", "EUR")
+	if err != nil || got.Rates["EUR"] != 0.0058 {
+		t.Fatalf("got %+v, %v, want rate 0.0058", got, err)
 	}
 
-	exchangeRateURLs = []string{down.URL, down.URL}
-	if _, failure := fetchRates(http.DefaultClient, "JPY", "EUR"); failure == nil || failure.code != "exchange_rate_unavailable" {
-		t.Fatalf("failure = %+v, want exchange_rate_unavailable", failure)
+	if _, err := fetchRates(http.DefaultClient, []string{down}, "JPY", "EUR"); err == nil || errors.Is(err, errUnusableRateResponse) {
+		t.Fatalf("source down: err = %v", err)
+	}
+	if _, err := fetchRates(http.DefaultClient, []string{garbage}, "JPY", "EUR"); !errors.Is(err, errUnusableRateResponse) {
+		t.Fatalf("unusable response: err = %v", err)
 	}
 }
