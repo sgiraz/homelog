@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"strconv"
@@ -147,6 +148,7 @@ func fetchRates(client *http.Client, urls []string, from, to string) (*frankfurt
 		if err == nil {
 			return fResp, nil
 		}
+		log.Printf("WARN exchange-rate source %s failed: %v", base, err)
 		lastErr = err
 	}
 	return nil, lastErr

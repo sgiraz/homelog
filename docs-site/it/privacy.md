@@ -16,7 +16,7 @@ Questa informativa riguarda i tre siti pubblici di HomeLog:
 **Non** riguarda un'istanza di HomeLog installata su un tuo server: in quel caso
 il titolare del trattamento sei tu — vedi [Installazioni self-hosted](#installazioni-self-hosted).
 
-**Ultimo aggiornamento:** 7 novembre 2026
+**Ultimo aggiornamento:** 10 dicembre 2026
 
 ## Chi è il titolare
 
@@ -134,9 +134,15 @@ visitatori vengono contati sul tuo account, mai sul nostro.
 
 Se installi HomeLog su un tuo server, i dati restano lì. A noi non arriva nulla:
 non c'è telemetria, non c'è alcun "phone-home", non c'è raccolta di statistiche
-d'uso. L'unica richiesta in uscita che l'applicazione fa per conto proprio è una
-chiamata alle API delle release di GitHub per verificare se esiste una versione
-più recente, effettuata dal *tuo* server e non dal tuo browser.
+d'uso. L'applicazione fa due tipi di richieste in uscita, entrambe dal *tuo*
+server e non dal tuo browser:
+
+- una chiamata alle API delle release di GitHub per verificare se esiste una
+  versione più recente;
+- quando una spesa è inserita in un'altra valuta, una chiamata a Frankfurter
+  (`api.frankfurter.app`) per il tasso di cambio. Riceve la coppia di valute e
+  l'indirizzo IP del tuo server. Chi gestisce l'istanza può aggiungere altre
+  fonti con `EXCHANGE_RATE_URLS`, e ognuna riceve gli stessi dati.
 
 In quello scenario il titolare del trattamento dei dati domestici è chi gestisce
 l'istanza, e questa informativa non si applica.

@@ -16,7 +16,7 @@ This policy covers the three public HomeLog sites:
 It does **not** cover a HomeLog instance you install on your own server. There,
 you are the data controller — see [Self-hosted installations](#self-hosted-installations).
 
-**Last updated:** 7 November 2026
+**Last updated:** 10 December 2026
 
 ## Who is responsible
 
@@ -127,10 +127,15 @@ counted on your account, never on ours.
 ## Self-hosted installations
 
 If you install HomeLog on your own server, your data stays there. We receive
-nothing: there is no telemetry, no phone-home, no usage reporting. The only
-outbound request the application makes on its own is a call to the GitHub
-releases API to check whether a newer version exists, made by *your* server, not
-by your browser.
+nothing: there is no telemetry, no phone-home, no usage reporting. The
+application makes two kinds of outbound request, both from *your* server, not
+from your browser:
+
+- a call to the GitHub releases API to check whether a newer version exists;
+- when an expense is entered in another currency, a call to Frankfurter
+  (`api.frankfurter.app`) for the exchange rate. It receives the currency pair
+  and your server's IP address. Whoever runs the instance can add other sources
+  with `EXCHANGE_RATE_URLS`, and each of them receives the same.
 
 In that setup, whoever runs the instance is the data controller for the
 household data it holds, and this policy does not apply to it.
