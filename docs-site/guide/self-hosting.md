@@ -106,6 +106,7 @@ On an instance older than 2026.09.11, update to 2026.09.11 first
 | `JWT_SECRET` | _(required)_ | Secret used to sign auth tokens. |
 | `DB_PATH` | `./data/homelog.db` | SQLite database location. |
 | `UPLOAD_QUOTA_MB` | `500` | Maximum size of the bill PDFs stored per household, in MB. `0` removes the limit. |
+| `EXCHANGE_RATE_URLS` | Frankfurter only | Comma-separated exchange-rate sources, tried in order, each answering in Frankfurter's JSON shape. Every host you add receives the currency pair and the server's IP address. |
 | `PORT` | `8080` | Port the server listens on. |
 | `GIN_MODE` | `debug` | Set to `release` in production. |
 | `TZ` | _(system)_ | Timezone of the container, e.g. `Europe/Rome`. |
