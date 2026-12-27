@@ -17,46 +17,16 @@
 package i18n
 
 import (
-	"embed"
-	"encoding/json"
 	"fmt"
-	"io/fs"
 	"strconv"
 	"strings"
 
+	"github.com/sgiraz/homelog/internal/i18n/locales"
 	"github.com/sgiraz/homelog/internal/models"
 	"gorm.io/gorm"
 )
 
-//go:embed locales/*.json
-var localeFiles embed.FS
-
-// messages is language -> message id -> text.
-var messages = loadMessages()
-
-func loadMessages() map[string]map[string]string {
-	entries, err := fs.Glob(localeFiles, "locales/*.json")
-	if err != nil {
-		panic(fmt.Sprintf("i18n: %v", err))
-	}
-	out := make(map[string]map[string]string, len(entries))
-	for _, path := range entries {
-		lang := strings.TrimSuffix(strings.TrimPrefix(path, "locales/"), ".json")
-		raw, err := localeFiles.ReadFile(path)
-		if err != nil {
-			panic(fmt.Sprintf("i18n %s: %v", path, err))
-		}
-		var byID map[string]string
-		if err := json.Unmarshal(raw, &byID); err != nil {
-			panic(fmt.Sprintf("i18n %s: %v", path, err))
-		}
-		out[lang] = byID
-	}
-	if len(out["en"]) == 0 {
-		panic("i18n: no English messages embedded — there is nothing to fall back to")
-	}
-	return out
-}
+var messages = locales.Messages
 
 // Languages lists the languages the embedded catalogue covers.
 func Languages() []string {
