@@ -1,8 +1,11 @@
 package models
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
+	"github.com/sgiraz/homelog/internal/i18n/locales"
 	"github.com/sgiraz/homelog/internal/search"
 	"gorm.io/gorm"
 )
@@ -90,26 +93,31 @@ func (p *Project) AfterDelete(tx *gorm.DB) error {
 
 // ── Utility ──────────────────────────────────────────────────────────────
 
-// utilityTypeSynonyms maps each Utility.Type code (stored in English) to the
-// Italian words users actually type when searching. Without this, searching
-// "luce" misses `electricity` utilities because the indexed body only carries
-// the English code. Extend when adding new utility types.
-var utilityTypeSynonyms = map[string]string{
-	"electricity": "luce elettricità elettrica",
-	"gas":         "gas metano",
-	"water":       "acqua idrico",
-	"waste":       "rifiuti tari spazzatura",
-	"internet":    "internet adsl fibra telefono",
-	"insurance":   "assicurazione polizza",
-	"rent":        "affitto",
-	"mortgage":    "mutuo",
+// All members of a household share the index, even when they use different
+// languages. Include every label and its aliases once, in a stable order.
+var utilityTypeSynonyms = buildUtilityTypeSynonyms()
+
+func buildUtilityTypeSynonyms() map[string]string {
+	synonyms := make(map[string]string)
+	for kind := range MeteredByType {
+		words := make(map[string]bool)
+		for _, messages := range locales.Messages {
+			terms := messages["utility.type."+kind] + " " + messages["utility.search."+kind]
+			for _, word := range strings.Fields(terms) {
+				words[strings.ToLower(word)] = true
+			}
+		}
+		delete(words, kind) // The stored type code is already indexed.
+		synonyms[kind] = strings.Join(slices.Sorted(maps.Keys(words)), " ")
+	}
+	return synonyms
 }
 
 func (u *Utility) AfterSave(tx *gorm.DB) error {
-	typeIT := utilityTypeSynonyms[u.Type]
+	synonyms := utilityTypeSynonyms[u.Type]
 	title := truncate(strings.TrimSpace(u.Type+" — "+u.Provider), 120)
 	body := strings.TrimSpace(
-		u.Type + " " + typeIT + " " +
+		u.Type + " " + synonyms + " " +
 			u.Provider + " " + u.Address + " " + u.CustomerCode + " " + u.Notes,
 	)
 	return search.Upsert(tx, search.TypeUtility, u.ID, u.PropertyID, 0, 0, title, body)
