@@ -48,7 +48,7 @@ func TestUtilitySearchAcrossLanguages(t *testing.T) {
 	check(u, "Abfall", 1)
 
 	// A v6 index already contains utility rows, so a backfill alone would skip them.
-	if err := db.Exec("UPDATE search_index SET body = 'rifiuti tari' WHERE entity_type = 'utility' AND entity_id = ?", u.ID).Error; err != nil {
+	if err := db.Exec("UPDATE search_index SET keywords = 'rifiuti tari' WHERE entity_type = 'utility' AND entity_id = ?", u.ID).Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Exec("UPDATE search_index_meta SET version = 6 WHERE id = 1").Error; err != nil {

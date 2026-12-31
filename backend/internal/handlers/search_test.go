@@ -4,11 +4,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
+	"github.com/sgiraz/homelog/internal/i18n"
 	"github.com/sgiraz/homelog/internal/middleware"
 	"github.com/sgiraz/homelog/internal/models"
 	"github.com/sgiraz/homelog/internal/testutil"
@@ -54,6 +58,8 @@ func TestBuildMatchQuery_StripsOperators(t *testing.T) {
 // ── search scoping ─────────────────────────────────────────────────────────
 
 type searchFixture struct {
+	db       *gorm.DB
+	homeA    uint
 	router   *gin.Engine
 	alice    *models.User
 	bob      *models.User
@@ -125,6 +131,8 @@ func setupSearchFixture(t *testing.T) *searchFixture {
 	r.GET("/search", h.Query)
 
 	return &searchFixture{
+		db:       db,
+		homeA:    propA.ID,
 		router:   r,
 		alice:    alice,
 		bob:      bob,
@@ -228,5 +236,38 @@ func TestSearch_EmptyQuery_ReturnsEmpty(t *testing.T) {
 	hits := doSearch(t, f, "", f.aliceTok)
 	if len(hits) != 0 {
 		t.Fatalf("empty query: want 0 hits, got %d", len(hits))
+	}
+}
+
+// TestSearch_UtilityTermsStayOutOfTheResult verifies that a service is found by
+// its label in every language, while the result carries only the user's own data
+// and the type code the client translates.
+func TestSearch_UtilityTermsStayOutOfTheResult(t *testing.T) {
+	f := setupSearchFixture(t)
+	for kind := range models.MeteredByType {
+		u := models.Utility{UserID: f.alice.ID, PropertyID: f.homeA, Type: kind, Provider: "Acme", Address: "Main Street 1"}
+		if err := f.db.Create(&u).Error; err != nil {
+			t.Fatalf("create utility: %v", err)
+		}
+		terms := []string{kind, "Acme"}
+		for _, lang := range i18n.Languages() {
+			terms = append(terms, i18n.UtilityType(lang, kind))
+		}
+		for _, term := range terms {
+			found := false
+			for _, hit := range doSearch(t, f, url.QueryEscape(term), f.aliceTok) {
+				if hit["entity_type"] != "utility" || uint(hit["entity_id"].(float64)) != u.ID {
+					continue
+				}
+				found = true
+				snippet := strings.NewReplacer("\x01", "", "\x02", "").Replace(hit["snippet"].(string))
+				if hit["title"] != "Acme" || snippet != "Acme Main Street 1" || hit["utility_type"] != kind {
+					t.Errorf("%s: searching for %q returned %v", kind, term, hit)
+				}
+			}
+			if !found {
+				t.Errorf("%s: searching for %q did not find it", kind, term)
+			}
+		}
 	}
 }
