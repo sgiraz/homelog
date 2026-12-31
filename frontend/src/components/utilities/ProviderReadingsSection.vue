@@ -105,12 +105,12 @@
         <div>
           <label class="block text-xs text-ink-soft mb-1">{{ t('utilities.providerReadings.readingDate') }}</label>
           <input v-model="readingDate" type="date"
-            class="w-full min-w-0 px-2 py-1.5 text-sm border border-line rounded bg-surface text-ink focus:outline-none focus:ring-1 focus:ring-blue-500" />
+            class="w-0 min-w-full h-8.5 px-2 py-1.5 text-sm border border-line rounded bg-surface text-ink focus:outline-none focus:ring-1 focus:ring-blue-500" />
         </div>
         <div>
           <label class="block text-xs text-ink-soft mb-1">{{ t('utilities.providerReadings.readingType') }}</label>
           <select v-model="readingType"
-            class="w-full px-2 py-1.5 text-sm border border-line rounded bg-surface text-ink focus:outline-none focus:ring-1 focus:ring-blue-500">
+            class="w-full h-8.5 px-2 py-1.5 text-sm border border-line rounded bg-surface text-ink focus:outline-none focus:ring-1 focus:ring-blue-500">
             <option value="actual">{{ t('utilities.providerReadings.actual') }}</option>
             <option value="estimated">{{ t('utilities.providerReadings.estimated') }}</option>
           </select>
