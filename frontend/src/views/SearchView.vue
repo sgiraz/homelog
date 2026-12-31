@@ -118,7 +118,7 @@
                 </div>
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-medium text-ink truncate">
-                    {{ hit.title || t('search.untitled') }}
+                    {{ hitTitle(hit) || t('search.untitled') }}
                   </p>
                   <p
                     v-if="hit.snippet"
@@ -187,6 +187,13 @@ function iconBgClass(type) {
 
 function iconTextClass(type) {
   return ICON_TEXT[type] || 'text-ink-muted'
+}
+
+function hitTitle(hit) {
+  if (!hit.utility_type) return hit.title
+  const key = `utilities.utilityTypes.${hit.utility_type}`
+  const label = t(key) === key ? hit.utility_type : t(key)
+  return `${label} — ${hit.title}`
 }
 
 function escapeHtml(s) {
