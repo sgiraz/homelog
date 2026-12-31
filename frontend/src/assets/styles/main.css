@@ -181,6 +181,12 @@
     scroll-behavior: smooth;
   }
 
+  /* With the native look, iOS Safari sizes date inputs itself and ignores their
+     width and height. */
+  input[type="date"] {
+    appearance: none;
+  }
+
   /* Visible focus ring for keyboard navigation */
   :focus-visible {
     @apply outline-none ring-2 ring-blue-500 ring-offset-2 ring-offset-canvas;

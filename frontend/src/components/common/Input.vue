@@ -62,10 +62,6 @@ function handleInput(e) {
 </script>
 
 <style scoped>
-input[type="date"] {
-  width: 0;
-  min-width: 100%;
-}
 input[type="date"]::-webkit-date-and-time-value {
   min-height: 1.5em;
 }
