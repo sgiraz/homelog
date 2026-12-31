@@ -38,7 +38,7 @@ func beforeHouseholdsDB(t *testing.T) *gorm.DB {
 	// The models' search hooks write here while the tests seed rows; the
 	// server rebuilds the index on its next start anyway.
 	mustExec(t, db, `CREATE VIRTUAL TABLE search_index USING fts5(entity_type UNINDEXED, entity_id UNINDEXED,
-		property_id UNINDEXED, household_id UNINDEXED, user_id UNINDEXED, title, body)`)
+		property_id UNINDEXED, household_id UNINDEXED, user_id UNINDEXED, title, body, keywords)`)
 	return db
 }
 

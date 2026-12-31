@@ -27,13 +27,15 @@ func NewSearchHandler(db *gorm.DB) *SearchHandler {
 // excerpt (delimited by ASCII SOH/STX, rendered as <mark> by the frontend).
 // ParentID is currently only set for bills (→ owning utility) so the UI can
 // deep-link to the utility detail page instead of the utilities index.
+// UtilityType is only set for utilities: the client shows its translated label.
 type SearchHit struct {
-	EntityType string `json:"entity_type"`
-	EntityID   uint   `json:"entity_id"`
-	PropertyID uint   `json:"property_id"`
-	ParentID   uint   `json:"parent_id,omitempty"`
-	Title      string `json:"title"`
-	Snippet    string `json:"snippet"`
+	EntityType  string `json:"entity_type"`
+	EntityID    uint   `json:"entity_id"`
+	PropertyID  uint   `json:"property_id"`
+	ParentID    uint   `json:"parent_id,omitempty"`
+	UtilityType string `json:"utility_type,omitempty"`
+	Title       string `json:"title"`
+	Snippet     string `json:"snippet"`
 }
 
 // Query handles GET /api/v1/search?q=...
@@ -86,7 +88,7 @@ func (h *SearchHandler) Query(c *gin.Context) {
 
 	var rows []row
 	// snippet(table, colIndex, open, close, ellipsis, tokens). Column 5 is body
-	// (0=entity_type,1=entity_id,2=property_id,3=household_id,4=user_id,5=title,6=body).
+	// (0=entity_type,1=entity_id,2=property_id,3=household_id,4=user_id,5=title,6=body,7=keywords).
 	// Delimiters are ASCII control chars (SOH/STX) — cannot appear in user text,
 	// so frontend replacement is unambiguous.
 	// Three access paths:
@@ -137,6 +139,24 @@ func (h *SearchHandler) Query(c *gin.Context) {
 		}
 	}
 
+	var utilityIDs []uint
+	for _, r := range rows {
+		if r.EntityType == "utility" {
+			utilityIDs = append(utilityIDs, r.EntityID)
+		}
+	}
+	utilityTypes := map[uint]string{}
+	if len(utilityIDs) > 0 {
+		var utilities []models.Utility
+		if err := h.db.Select("id, type").Where("id IN ?", utilityIDs).Find(&utilities).Error; err != nil {
+			apierr.Fail(c, http.StatusInternalServerError, apierr.CodeServerError, "Search failed")
+			return
+		}
+		for _, u := range utilities {
+			utilityTypes[u.ID] = u.Type
+		}
+	}
+
 	hits := make([]SearchHit, 0, len(rows))
 	for _, r := range rows {
 		hit := SearchHit{
@@ -148,6 +168,9 @@ func (h *SearchHandler) Query(c *gin.Context) {
 		}
 		if r.EntityType == "bill" {
 			hit.ParentID = billToUtility[r.EntityID]
+		}
+		if r.EntityType == "utility" {
+			hit.UtilityType = utilityTypes[r.EntityID]
 		}
 		hits = append(hits, hit)
 	}

@@ -22,7 +22,8 @@ import (
 //	5 — add household_id column: expenses belong to a household, not always a home
 //	6 — reindex services: rent and mortgage get English type codes
 //	7 — index service labels and search terms from every server catalogue
-const searchIndexVersion = 7
+//	8 — keep service search terms in a keywords column, out of titles and snippets
+const searchIndexVersion = 8
 
 // createSearchIndexTable issues the CREATE VIRTUAL TABLE statement. It is
 // called both on fresh installs (IF NOT EXISTS) and after a DROP during
@@ -41,6 +42,7 @@ func createSearchIndexTable(db *gorm.DB, ifNotExists bool) error {
 			user_id UNINDEXED,
 			title,
 			body,
+			keywords,
 			tokenize = 'unicode61 remove_diacritics 2'
 		)
 	`).Error
