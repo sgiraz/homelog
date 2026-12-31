@@ -25,7 +25,7 @@
       <div>
         <label class="block text-xs text-ink-soft mb-1">{{ isEditing ? t('utilities.installments.editingDueLabel', { n: inst.number }) : t('utilities.installments.dueLabel') }}</label>
         <input v-model="inst.due_date" type="date" :disabled="isEditing"
-          class="w-0 min-w-full h-8.5 px-2 py-1.5 text-sm border border-line rounded bg-surface text-ink focus:outline-none focus:ring-1 focus:ring-purple-500 disabled:opacity-70" />
+          class="w-full h-8.5 px-2 py-1.5 text-sm border border-line rounded bg-surface text-ink focus:outline-none focus:ring-1 focus:ring-purple-500 disabled:opacity-70" />
       </div>
       <div>
         <label class="block text-xs text-ink-soft mb-1">{{ t('utilities.installments.amountLabel') }}</label>
